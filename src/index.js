@@ -6,7 +6,7 @@
  * @copyright 2026
  * @author fisce
  * @license ISC
- * @version 1.4.3
+ * @version 1.4.4
  */
 
 (function (global, factory) {
@@ -1726,6 +1726,25 @@
       }
     }
 
+    // fireでサクッとドムコン
+    // runでサクッと恒常ループ
+    // looperでサクッとルーパー取得
+    class SketchRunner{
+      constructor(params = {}){
+        this.sketchLooper = new SketchLooper(params);
+      }
+      get looper(){
+        return this.sketchLooper;
+      }
+      fire(sketch){
+        document.addEventListener('DOMContentLoaded', sketch);
+      }
+      run(loopFunction){
+        this.looper.setLoop(loopFunction);
+        this.looper.execute();
+      }
+    }
+
     class EasyConsole{
       constructor(options = {}){
         const {
@@ -1922,6 +1941,7 @@
     utils.createCanvas = createCanvas;
     utils.createOffscreen = createOffscreen;
     utils.SketchLooper = SketchLooper;
+    utils.SketchRunner = SketchRunner;
     utils.EasyConsole = EasyConsole;
 
     return utils;
@@ -7015,6 +7035,7 @@ available waveTables:
 
       switch(rule){
         case "odd": // evenodd. 奇数のみ。
+        case "evenodd": // エイリアス
           tessy.gluTessProperty(tessEnums.GLU_TESS_WINDING_RULE, tessRules.GLU_TESS_WINDING_ODD); break;
         case "nonzero": // 0でない場合（一部のフォントパスなどはこれを使う）
           tessy.gluTessProperty(tessEnums.GLU_TESS_WINDING_RULE, tessRules.GLU_TESS_WINDING_NONZERO); break;
@@ -8922,6 +8943,17 @@ available waveTables:
         }
         return this;
       }
+      lerp(n, ratio=0, immutable = false){
+        // MT4と同じようなlerpをMT3にも導入
+        if(immutable){
+          return this.copy().lerp(n, ratio, false);
+        }
+        const target = (Array.isArray(n) ? n : n.m);
+        for(let i=0; i<9; i++){
+          this.m[i] = (1-ratio)*this.m[i] + ratio*target[i];
+        }
+        return this;
+      }
       applyP(v, immutable = false){
         // vは3次元ベクトルでx,y,z成分を持つ
         // {x,y,z}なら何でもあり。
@@ -9081,6 +9113,8 @@ available waveTables:
     const {parseDesignDescription} = foxParse;
     const {Vecta, MT3, MT4, Quarternion} = fox3Dtools;
     const {createOffscreen} = domUtils;
+
+    const {getTextAlign} = foxUtils;
 
     // gl定数
     const gls = {
@@ -9424,6 +9458,39 @@ available waveTables:
       "rg": 33319,
       "rg_integer": 33320,
       "int_2_10_10_10_rev": 36255,
+      "max_draw_buffers": 34852,
+      "draw_buffer0": 34853,
+      "draw_buffer1": 34854,
+      "draw_buffer2": 34855,
+      "draw_buffer3": 34856,
+      "draw_buffer4": 34857,
+      "draw_buffer5": 34858,
+      "draw_buffer6": 34859,
+      "draw_buffer7": 34860,
+      "draw_buffer8": 34861,
+      "draw_buffer9": 34862,
+      "draw_buffer10": 34863,
+      "draw_buffer11": 34864,
+      "draw_buffer12": 34865,
+      "draw_buffer13": 34866,
+      "draw_buffer14": 34867,
+      "draw_buffer15": 34868,
+      "max_color_attachments": 36063,
+      "color_attachment1": 36065,
+      "color_attachment2": 36066,
+      "color_attachment3": 36067,
+      "color_attachment4": 36068,
+      "color_attachment5": 36069,
+      "color_attachment6": 36070,
+      "color_attachment7": 36071,
+      "color_attachment8": 36072,
+      "color_attachment9": 36073,
+      "color_attachment10": 36074,
+      "color_attachment11": 36075,
+      "color_attachment12": 36076,
+      "color_attachment13": 36077,
+      "color_attachment14": 36078,
+      "color_attachment15": 36079,
       "cube_px": 34069,
       "cube_nx": 34070,
       "cube_py": 34071,
@@ -9464,6 +9531,12 @@ available waveTables:
       "cube": 34067,
       "3d": 32879,
       "2d_array": 35866,
+      "px": 34069,
+      "nx": 34070,
+      "py": 34071,
+      "ny": 34072,
+      "pz": 34073,
+      "nz": 34074
     };
 
     // 運用上は「glEnum」という関数にしよう。そんで、数の場合はそのまま。
@@ -11542,8 +11615,24 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
       static parse(vaoLayout = "", dict = {}){
         return parseDesignDescription(vaoLayout, this.VAO_DESIGN, {dict});
       }
-      static create(){
-        return new this(...arguments);
+      static create(gl, params = {}){
+        // gl, count, layout, dictでも作れるようにしよう。
+        if(typeof params === 'object'){
+          return new this(gl, params);
+        }
+        if(typeof params === 'number'){
+          const args = [...arguments];
+          const count = args[1];
+          const layout = (args[2] === undefined ? `` : args[2]);
+          const dict = (args[3] === undefined ? {} : args[3]);
+          if(layout === ``){
+            console.error(`VAOWrapper create: no layout description.`);
+            return null;
+          }
+          return new this(gl, {count, layout, dict});
+        }
+        console.error(`VAOWrapper create: invalid parameters.`);
+        return null;
       }
       static scan(gl, options = {}){
         // iboName: 紐付けられているIBOがある場合、それの名前を指定する。デフォルトは'f'にしよう。混乱するので。
@@ -11764,6 +11853,532 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
       }
     };
 
+    class TextureWrapper{
+      constructor(gl, target = '2d', formatType = 'rgba'){
+        this.gl = gl;
+        this.texture = gl.createTexture();
+        this.target = glEnum(target);
+        // この辺はもうこの時点でgl定数にするのもありかもしれない
+        const {format, internalFormat, type} = TextureWrapper.formats[formatType];
+        this.internalFormat = glEnum(internalFormat);
+        this.format = glEnum(format);
+        this.type = glEnum(type);
+
+        this.width = 1;
+        this.height = 1;
+        this.depth = 1;
+      }
+      init(index = 0, params = {}){}
+      bind(index = 0){
+        this.gl.activeTexture(this.gl.TEXTURE0 + index);
+        this.gl.bindTexture(this.target, this.texture);
+        return this;
+      }
+      unbind(index = 0){
+        // 自分のindexでしか使えないようにする
+        this.gl.activeTexture(this.gl.TEXTURE0 + index);
+        this.gl.bindTexture(this.target, null);
+        return this;
+      }
+      generateMipmap(index = 0){
+        this.bind(index);
+        this.gl.generateMipmap(this.target);
+      }
+      store(callback, storeOption = {}){
+        const {gl} = this;
+        const {premul = true, alignment = 4} = storeOption;
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        }
+        if(alignment !== 4){
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment);
+        }
+        callback();
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        if(alignment !== 4){
+          gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        }
+      }
+      static createSampleScreen(txt, size){
+        const offscreen = createOffscreen(size, size);
+        const ctx = offscreen.getContext('2d');
+        const gd = ctx.createLinearGradient(0, 0, 0, size);
+        gd.addColorStop(0, 'black');
+        gd.addColorStop(1, 'white');
+        ctx.fillStyle = gd;
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = 'white';
+        ctx.font = `italic ${Math.round(size/4)}px georgia`;
+        const ta = getTextAlign(ctx, txt, size/2, size/2);
+        ctx.fillText(txt, ta.x, ta.y);
+        ctx.globalCompositeOperation = 'soft-light';
+        ctx.fillStyle = 'navy';
+        ctx.fillRect(0,0,size,size);
+        return offscreen;
+      }
+    }
+
+    TextureWrapper.formats = {
+      rgb: {internalFormat:'rgb', format:'rgb', type:'unsigned_byte'},
+      rgb565: {internalFormat:'rgb', format:'rgb', type:'unsigned_short_5_6_5'},
+      rgba: {internalFormat:'rgba', format:'rgba', type:'unsigned_byte'},
+      rgba4444: {internalFormat:'rgba', format:'rgba', type:'unsigned_short_4_4_4_4'},
+      rgba5551: {internalFormat:'rgba', format:'rgba', type:'unsigned_short_5_5_5_1'},
+      luminance:{internalFormat:'luminance', format:'luminance', type:'unsigned_byte'},
+      luminance_alpha:{internalFormat:'luminance_alpha', format:'luminance_alpha', type:'unsigned_byte'},
+      alpha:{internalFormat:'alpha', format:'alpha', type:'unsigned_byte'},
+      r8:{internalFormat:'r8', format:'red', type:'unsigned_byte'},
+      rgba32f: {internalFormat:'rgba32f', format:'rgba', type:'float'},
+      rgba16f: {internalFormat:'rgba16f', format:'rgba', type:'half_float'},
+      r32f: {internalFormat:'r32f', format:'red', type:'float'},
+      rgba8ui:{internalFormat:'rgba8ui', format:'rgba_integer', type:'unsigned_byte'},
+      rgba8i:{internalFormat:'rgba8i', format:'rgba_integer', type:'byte'},
+      rgba16ui:{internalFormat:'rgba16ui', format:'rgba_integer', type:'unsigned_short'},
+      rgba16i:{internalFormat:'rgba16i', format:'rgba_integer', type:'short'},
+      rgba32ui:{internalFormat:'rgba8ui', format:'rgba_integer', type:'unsigned_int'},
+      rgba32i:{internalFormat:'rgba8i', format:'rgba_integer', type:'int'},
+      r8ui:{internalFormat:'r8ui', format:'red_integer', type:'unsigned_byte'},
+      r8i:{internalFormat:'r8i', format:'red_integer', type:'byte'},
+      r16ui:{internalFormat:'r16ui', format:'red_integer', type:'unsigned_short'},
+      r16i:{internalFormat:'r16i', format:'red_integer', type:'short'},
+      r32ui:{internalFormat:'r32ui', format:'red_integer', type:'unsigned_int'},
+      r32i:{internalFormat:'r32i', format:'red_integer', type:'int'},
+      depth16:{internalFormat:'depth_component16', format:'depth_component', type:'unsigned_short'},
+      depth24:{internalFormat:'depth_component24', format:'depth_component', type:'unsigned_int'},
+      depth32: {internalFormat:'depth_component32f', format:'depth_component', type:'float'},
+      depth_24_stencil_8:{internalFormat:'depth24_stencil8', format:'depth_stencil', type:'unsigned_int_24_8'},
+      depth_32_stencil_8:{internalFormat:'depth32f_stencil8', format:'depth_stencil', type:'float_32_unsigned_int_24_8_rev'}
+    };
+
+    // 2Dはこれで。
+    class Texture2DWrapper extends TextureWrapper{
+      constructor(gl, formatType = 'rgba'){
+        super(gl, '2d', formatType);
+      }
+      init(index = 0, params = {}){
+
+        const {gl, target, texture} = this;
+        gl.activeTexture(gl.TEXTURE0 + index);
+        gl.bindTexture(target, texture);
+        const {src = null, width = null, height = null, premul = true, alignment = 4} = params;
+
+        const size = {width:1, height:1};
+        // どっちかnullの場合はどっちもnullとみなす
+        if(width === null || height === null){
+          if(src !== null){
+            if(src instanceof HTMLCanvasElement || src instanceof OffscreenCanvas){
+              size.width = src.width;
+              size.height = src.height;
+            }else if(src instanceof HTMLVideoElement){
+              size.width = src.videoWidth;
+              size.height = src.videoHeight;
+            }else{
+              console.error('initTexture2D: cannot compute source size.');
+            }
+          }else{
+            console.error('initTexture2D: nothing size data.');
+          }
+        }else{
+          const w = Number(width);
+          const h = Number(height);
+          if(isNaN(w) || isNaN(h)){ console.error('initTexture2D: invalid size description.'); }
+          else{
+            size.width = w;
+            size.height = h;
+          }
+        }
+        this.width = size.width;
+        this.height = size.height;
+
+        const {internalFormat, format, type} = this;
+        /*
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, this.width, this.height, 0, format, type, src);
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        */
+        this.store(() => {
+          gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, this.width, this.height, 0, format, type, src);
+        }, {premul, alignment});
+
+        return this;
+      }
+      update(index = 0, src = null, params = {}){
+        const {gl} = this;
+
+        // texSubImage2D. ソースを当てはめるだけ。基本は。
+        const {x = 0, y = 0, width = this.width, height = this.height, premul = true, alignment = 4} = params;
+        this.bind(index);
+        this.width = width;
+        this.height = height;
+/*
+        if(premul){
+         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        }
+        gl.texSubImage2D(this.target, 0, x, y, width, height, this.format, this.type, src);
+        if(premul){
+         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+*/
+        this.store(() => {
+          gl.texSubImage2D(this.target, 0, x, y, width, height, this.format, this.type, src);
+        }, {premul, alignment});
+
+        return this;
+      }
+      static create(gl, formatType = 'rgba'){
+        return new this(...arguments);
+      }
+      static createSample(gl, index = 0, params = {}){
+        const {size = 256} = params;
+        const offscreen = TextureWrapper.createSampleScreen('F', size);
+        const tex = new this(gl);
+        tex.init(index, {src:offscreen});
+        return tex;
+      }
+    }
+
+    class TextureCubeWrapper extends TextureWrapper{
+      constructor(gl, formatType = 'rgba'){
+        super(gl, 'cube', formatType);
+      }
+      init(index = 0, params = {}){
+
+        const {gl} = this;
+        gl.activeTexture(gl.TEXTURE0 + index);
+        gl.bindTexture(this.target, this.texture);
+
+        const {width = 1, height = 1} = params;
+        this.width = width;
+        this.height = height;
+
+        const targetEnums = ['cube_px', 'cube_py', 'cube_pz', 'cube_nx', 'cube_ny', 'cube_nz'];
+        const {internalFormat, format, type} = this;
+        for(const e of targetEnums){
+          gl.texImage2D(glEnum(e), 0, internalFormat, width, height, 0, format, type, null);
+        }
+
+        return this;
+      }
+      updateLayer(index = 0, src = null, layer = 'cube_px', params = {}){
+        const {gl} = this;
+
+        const targetLayer = glEnum(layer);
+        const {x = 0, y = 0, width = this.width, height = this.height, premul = true, alignment = 4} = params;
+        this.bind(index);
+        /*
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        }
+        this.gl.texSubImage2D(targetLayer, 0, x, y, width, height, this.format, this.type, src);
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        */
+        this.store(() => {
+          gl.texSubImage2D(targetLayer, 0, x, y, width, height, this.format, this.type, src);
+        }, {premul, alignment});
+
+        return this;
+      }
+      static create(gl, formatType = 'rgba'){
+        return new this(...arguments);
+      }
+      static createSample(gl, index = 0, params = {}){
+        const {size = 256} = params;
+        // F_PX, F_NX, F_PY, F_NY, F_PZ, F_NZ.
+        const offscreens = {};
+        const texts = {px:'F_PX', nx:'F_NX', py:'F_PY', ny:'F_NY', pz:'F_PZ', nz:'F_NZ'};
+        for(const [key, value] of Object.entries(texts)){
+          offscreens[key] = TextureWrapper.createSampleScreen(value, size);
+        }
+        const tex = new this(gl);
+        tex.init(index, {width:size, height:size});
+        for(const [key, value] of Object.entries(offscreens)){
+          tex.updateLayer(index, value, key);
+        }
+        return tex;
+      }
+    }
+
+    class Texture2DArrayWrapper extends TextureWrapper{
+      constructor(gl, formatType = 'rgba'){
+        super(gl, '2d_array', formatType);
+      }
+      init(index = 0, params = {}){
+        const {gl} = this;
+        gl.activeTexture(gl.TEXTURE0 + index);
+        gl.bindTexture(this.target, this.texture);
+
+        const {width = 1, height = 1, depth = 1} = params;
+        this.width = width;
+        this.height = height;
+        this.depth = depth;
+
+        const {internalFormat, format, type} = this;
+        gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, this.internalFormat, width, height, depth, 0, this.format, this.type, null);
+
+        return this;
+      }
+      updateLayer(index = 0, src = null, layer = 0, params = {}){
+        const {gl} = this;
+
+        const {x = 0, y = 0, width = this.width, height = this.height, depth = 1, premul = true, alignment = 4} = params;
+        this.bind(index);
+        /*
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        }
+        gl.texSubImage3D(this.target, 0, x, y, layer, width, height, depth, this.format, this.type, src);
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        */
+
+        this.store(() => {
+          gl.texSubImage3D(this.target, 0, x, y, layer, width, height, depth, this.format, this.type, src);
+        }, {premul, alignment});
+
+        return this;
+      }
+      static create(gl, formatType = 'rgba'){
+        return new this(...arguments);
+      }
+      static createSample(gl, index = 0, params = {}){
+        const {size = 256, count = 6} = params;
+        // F_0, F_1, ...
+        const offscreens = [];
+        for(let i=0; i<count; i++){
+          offscreens.push(TextureWrapper.createSampleScreen(`F_${i}`, size));
+        }
+        const tex = new this(gl);
+        tex.init(index, {width:size, height:size, depth:count});
+        for(let i=0; i<count; i++){
+          tex.updateLayer(index, offscreens[i], i);
+        }
+        return tex;
+      }
+    }
+
+    class Texture3DWrapper extends TextureWrapper{
+      constructor(gl, formatType = 'rgba'){
+        super(gl, '3d', formatType);
+      }
+      init(index = 0, params = {}){
+
+        const {gl} = this;
+        gl.activeTexture(gl.TEXTURE0 + index);
+        gl.bindTexture(this.target, this.texture);
+
+        const {width = 1, height = 1, depth = 1} = params;
+        this.width = width;
+        this.height = height;
+        this.depth = depth;
+
+        const {internalFormat, format, type} = this;
+        gl.texImage3D(gl.TEXTURE_3D, 0, this.internalFormat, width, height, depth, 0, this.format, this.type, null);
+
+        return this;
+      }
+      updateLayer(index = 0, src = null, layer = 0, params = {}){
+        const {gl} = this;
+
+        const {x = 0, y = 0, width = this.width, height = this.height, depth = 1, premul = true, alignment = 4} = params;
+        this.bind(index);
+
+        /*
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        }
+        gl.texSubImage3D(this.target, 0, x, y, layer, width, height, depth, this.format, this.type, src);
+        if(premul){
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        }
+        */
+
+        this.store(() => {
+          gl.texSubImage3D(this.target, 0, x, y, layer, width, height, depth, this.format, this.type, src);
+        }, {premul, alignment});
+
+        return this;
+      }
+      static create(gl, formatType = 'rgba'){
+        return new this(...arguments);
+      }
+      static createSample(gl, index = 0, params = {}){
+        const {size = 256, count = 6} = params;
+        // F_0, F_1, ...
+        const offscreens = [];
+        for(let i=0; i<count; i++){
+          offscreens.push(TextureWrapper.createSampleScreen(`F_${i}`, size));
+        }
+        const tex = new this(gl);
+        tex.init(index, {width:size, height:size, depth:count});
+        for(let i=0; i<count; i++){
+          tex.updateLayer(index, offscreens[i], i);
+        }
+        return tex;
+      }
+    }
+
+    // よく考えたら保持しなくていいパラメータを保持する必要ないわな。二重管理したところでメリットが無いなら無駄なだけ。
+    // indexは保持しなくていいです。複数のスロットにセットする場合もあるからです。
+    class SamplerWrapper{
+      constructor(gl){
+        this.gl = gl;
+        this.sampler = gl.createSampler();
+      }
+      set filter(data){
+        for(const [key, value] of Object.entries(data)){
+          // 'linear', 'nearest', mipmap系4種とかそういうの
+          if(key === 'min'){ this.gl.samplerParameteri(this.sampler, this.gl.TEXTURE_MIN_FILTER, glEnum(value)); }
+          if(key === 'mag'){ this.gl.samplerParameteri(this.sampler, this.gl.TEXTURE_MAG_FILTER, glEnum(value)); }
+        }
+      }
+      set wrap(data){
+        for(const [key, value] of Object.entries(data)){
+          // 'mirror','clamp','repeat'
+          if(key === 's'){ this.gl.samplerParameteri(this.sampler, this.gl.TEXTURE_WRAP_S, glEnum(value)); }
+          if(key === 't'){ this.gl.samplerParameteri(this.sampler, this.gl.TEXTURE_WRAP_T, glEnum(value)); }
+          if(key === 'r'){ this.gl.samplerParameteri(this.sampler, this.gl.TEXTURE_WRAP_R, glEnum(value)); }
+        }
+      }
+      set compare(data){
+        for(const [key, value] of Object.entries(data)){
+          // 通常はcompare_ref_to_textureとlequal.
+          if(key === 'mode'){ this.gl.samplerParameteri(smp1, this.gl.TEXTURE_COMPARE_MODE, glEnum(value)); }
+          if(key === 'func'){ this.gl.samplerParameteri(smp1, this.gl.TEXTURE_COMPARE_FUNC, glEnum(value)); }
+        }
+      }
+      bind(index){
+        this.gl.bindSampler(index, this.sampler);
+        return this;
+      }
+      unbind(index){
+        this.gl.bindSampler(index, null);
+        return this;
+      }
+      static create(gl, params = {}){
+        const newSampler = new this(gl);
+        const {filter = {}, wrap = {}, compare = {}} = params;
+        newSampler.filter = filter;
+        newSampler.wrap = wrap;
+        newSampler.compare = compare;
+        return newSampler;
+      }
+    }
+
+    class RenderbufferWrapper{
+      constructor(gl){
+        this.gl = gl;
+        this.renderbuffer = gl.createRenderbuffer();
+      }
+      init(internalFormat, width=1, height=1){
+        const {gl} = this;
+        gl.bindRenderbuffer(gl.RENDERBUFFER, this.renderbuffer);
+        gl.renderbufferStorage(gl.RENDERBUFFER, glEnum(internalFormat), width, height);
+        gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+        return this;
+      }
+      static create(gl){
+        return new this(gl);
+      }
+    }
+
+    class FramebufferWrapper{
+      constructor(gl){
+        this.gl = gl;
+        this.framebuffer = gl.createFramebuffer();
+      }
+      bind(){
+        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.framebuffer);
+        return this;
+      }
+      unbind(){
+        this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+        return this;
+      }
+      attachRenderbuffer(rb, attachment = 'depth_attachment'){
+        const {gl} = this;
+        this.bind();
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, glEnum(attachment), gl.RENDERBUFFER, rb.renderbuffer);
+        this.unbind();
+        return this;
+      }
+      attachTexture(tex, target = '2d', attachment = 'color_attachment0'){
+        // targetは'2d'とか'px'が入るっぽいです
+        const {gl} = this;
+        this.bind();
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, glEnum(attachment), glEnum(target), tex.texture, 0);
+        this.unbind();
+        return this;
+      }
+      attachTextureLayer(tex, layer = 0, attachment = 'color_attachment0'){
+        // targetの代わりにlayerです。2D_ARRAYとかだと番号が入るのでしょうか。分からんね。
+        const {gl} = this;
+        this.bind();
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, glEnum(attachment), tex.texture, 0, layer);
+        this.unbind();
+        return this;
+      }
+      readPixels(x=0, y=0, w=1, h=1, pixels=[], formats = {}){
+        // カラーアタッチメントの0番しか認めない。これが前提。デプスは無理だし、MRTも機能するのは0だけ。
+
+        // x,y,w,hで範囲を決める
+        // pixelsは配列の長さ、配列、もしくはダイレクトに型付配列。
+        // そこにぶち込む処理をここではやる。その結果を返す。typeとformatはformatsで指定する。format:'rgba',type:'unsigned_byte'デフォルト。
+        // なお'float'で運用するにはext必須。
+        // 戻り値がpixelsなので2回目以降はこれをそのまま使うことになる。
+        // 最初から用意してあるのであれば戻り値は要らず、その都度書き換えられるだけである。数や配列の場合はデータの再利用はできない。
+        const {gl} = this;
+        const {format = 'rgba', type = 'unsigned_byte'} = formats;
+
+        if(typeof(pixels) === 'number'){
+          // 数の場合はその長さの配列で。
+          return this.readPixels(x, y, w, h, Array(pixels), formats);
+        }
+
+        if(Array.isArray(pixels)){
+          switch(type){
+            case 'float':
+              return this.readPixels(x, y, w, h, new Float32Array(pixels), formats);
+            case 'unsigned_byte':
+              return this.readPixels(x, y, w, h, new Uint8Array(pixels), formats);
+            case 'unsigned_short':
+            case 'unsigned_short_5_6_5':
+            case 'unsigned_short_4_4_4_4':
+            case 'unsigned_short_5_5_5_1':
+              return this.readPixels(x, y, w, h, new Uint16Array(pixels), formats);
+            case 'byte':
+              return this.readPixels(x, y, w, h, new Int8Array(pixels), formats);
+            case 'int':
+              return this.readPixels(x, y, w, h, new Int32Array(pixels), formats);
+            case 'half_float':
+              return this.readPixels(x, y, w, h, new Float16Array(pixels), formats);
+            case 'unsigned_int':
+            case 'unsigned_int_10f_11f_11f_rev':
+            case 'unsigned_int_5_9_9_9_rev':
+              return this.readPixels(x, y, w, h, new Uint32Array(pixels), formats);
+          }
+          console.error('readPixels: invalid type.');
+          return pixels;
+        }
+
+        this.bind();
+        gl.readPixels(x, y, w, h, glEnum(format), glEnum(type), pixels);
+        this.unbind();
+        return pixels;
+      }
+      static create(gl){
+        return new this(gl);
+      }
+    }
+
     // glConstants
     utils.glEnum = glEnum;
     utils.glTypedArray = glTypedArray;
@@ -11778,6 +12393,15 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
     utils.IBOWrapper = IBOWrapper;
     utils.UBOWrapper = UBOWrapper;
     utils.VAOWrapper = VAOWrapper;
+
+    // texture.
+    utils.Texture2DWrapper = Texture2DWrapper;
+    utils.TextureCubeWrapper = TextureCubeWrapper;
+    utils.Texture2DArrayWrapper = Texture2DArrayWrapper;
+    utils.Texture3DWrapper = Texture3DWrapper;
+    utils.SamplerWrapper = SamplerWrapper;
+    utils.RenderbufferWrapper = RenderbufferWrapper;
+    utils.FramebufferWrapper = FramebufferWrapper;
 
     return utils;
   })();
@@ -11814,10 +12438,6 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
       getValue(){
         return this.value;
       }
-      lerp(a, ratio = 0){
-        // 対象のアトリビュートaとのlerpを実行して新しいアトリビュートを返す。
-        // aと同じ型でなければnullを返す。同じ型の場合は、種類により、いろいろ。
-      }
       static create(){
         return new this(...arguments);
       }
@@ -11834,11 +12454,15 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
           case 'matrix4':
             return MT4.create();
           case 'array':
-          case 'color3':
-          case 'color4':
-          case 'color3_255':
-          case 'color4_255':
             return [];
+          case 'color3':
+            return [1,1,1];
+          case 'color4':
+            return [1,1,1,1];
+          case 'color3_255':
+            return [255,255,255];
+          case 'color4_255':
+            return [255,255,255,255];
           case 'string':
             return '';
           case 'variant':
@@ -11921,6 +12545,56 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
         console.error(`convertToArray/${type}: invalid type.`);
         return null;
       }
+      static getLerpedArray(array0, array1, ratio=0){
+        const newArray = Array(Math.min(array0.length, array1.length));
+        for(let i=0; i<newArray.length; i++){
+          newArray[i] = (1-ratio)*array0[i] + ratio*array1[i];
+        }
+        return newArray;
+      }
+      static getLerpedAttributeValue(attr0, attr1, ratio = 0){
+        // 出すのは値のみとしよう。
+        if(attr0.type !== attr1.type){ return null; }
+        const {type} = attr0;
+        const v0 = attr0.value;
+        const v1 = attr1.value;
+        switch(type){
+          case 'number':
+            return (1-ratio)*v0 + ratio*v1;
+          case 'vector':
+            return v0.lerp(v1, ratio, true);
+          case 'quarternion':
+            return v0.slerp(v1, ratio, true);
+          case 'matrix3':
+          case 'matrix4':
+            return v0.lerp(v1, ratio, true);
+          case 'array':
+            // 短い方に合わせる
+            const newArray = Attribute.getLerpedArray(v0, v1, ratio);
+            return newArray;
+          case 'color3':
+          case 'color4':
+            const newArrayForColor = Attribute.getLerpedArray(v0, v1, ratio);
+            for(let i=0; i<newArrayForColor.length; i++){
+              newArrayForColor[i] = Math.min(1, Math.max(newArrayForColor[i], 0));
+            }
+            return newArrayForColor;
+          case 'color3_255':
+          case 'color4_255':
+            const newArrayForColor255 = Attribute.getLerpedArray(v0, v1, ratio);
+            for(let i=0; i<newArrayForColor255.length; i++){
+              newArrayForColor255[i] = Math.min(255, Math.max(newArrayForColor255[i], 0));
+              newArrayForColor255[i] = Math.round(newArrayForColor255[i]);
+            }
+            return newArrayForColor255;
+          case 'boolean':
+          case 'string':
+          case 'variant':
+            // 補間できない場合
+            return v0;
+        }
+        return null;
+      }
     }
 
     class Vertex{
@@ -11960,10 +12634,6 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
           this.attrs[name].setValue(value);
         }
         return this;
-      }
-      lerp(v, ratio = 0){
-        // 自分とvで同じ名前、同じ型のアトリビュートだけ抜き出し適切に補間して値を決めそれを返す。
-        // ratioはvにいくら寄っているか。0寄りなら自分、1寄りならvですね。
       }
       set p(value){
         if(this.attrs.p === undefined){ console.error(`setter: attribute p not found.`); return; }
@@ -12012,6 +12682,19 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
       }
       static create(params = {}){
         return new this(params);
+      }
+      static getLerpedVertexValues(v0, v1, ratio=0){
+        // 値だけ出すか。
+        const values = {};
+        for(const [name0, attr0] of Object.entries(v0.attrs)){
+          for(const [name1, attr1] of Object.entries(v1.attrs)){
+            if(name0 !== name1 || attr0.type !== attr1.type){ continue; }
+            const lerpedValue = Attribute.getLerpedAttributeValue(attr0, attr1, ratio);
+            values[name0] = lerpedValue;
+          }
+        }
+        // アトリビュートセットはすでに用意されているんで、これぶち込むだけ。セッターで。
+        return values;
       }
     }
 
@@ -12145,6 +12828,16 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
       modifyIndexed(index, modifyFunction = (v) => {}){
         // 個別
         modifyFunction(this.vertices[index]);
+        return this;
+      }
+      addVertex(attrs = {}){
+        // 頂点の追加。そのときのアトリビュートの一覧で自動的に初期化される。
+        const newVertex = Vertex.create({index:this.count, types:this.types});
+        // attrsの設定が無ければ何にも設定されない。あればその内容で初期化できる。
+        newVertex.a = attrs;
+        this.vertices.push(newVertex);
+        // countを増やす。
+        this.count++;
         return this;
       }
       addIBO(name, ibo = []){
@@ -12448,6 +13141,14 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
         this.transformMatrix = MT4.create();
         this.transformHistory = [];
       }
+      showPositions(){
+        this.modify((v) => { v.p.show(true); });
+        return this;
+      }
+      showNormals(){
+        this.modify((v) => { v.n.show(true); });
+        return this;
+      }
       init(){
         // 上記の処理に加え、transformもリセットし、historyもクリアする。
         super.init();
@@ -12728,14 +13429,205 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
         // 当然だが、他のあれこれが影響することはないので、これで処理は終わり。
         return this;
       }
-      cut(){
+      cut(pointVector = [0,0,0], normalVector = [1,0,0], threshold = 1e-9){
         // 自分のコピーを頂点とiboだけもつ形で生成し適切にattributeを付与し追加頂点の情報を付与してそれを返す
+        const p = Vecta.create(pointVector);
+        const n = Vecta.create(normalVector).normalize();
+        const g = this.copy();
+        // p以外のアトリビュートを破棄する
+        // Geometryのgetterである「a」はアトリビュート名の一覧を返すのでそれを使う。p以外をなくすわけですね。
+        const attrs = g.a;
+        for(const attrName of attrs){
+          if(attrName === 'p'){ continue; }
+          g.removeAttribute(attrName);
+        }
+        // OK!
+        // iboを見ていくが、先にMapを作るんだわ。重複防ぐためにね。
+        const vertexMap = new Map();
+        // setでminIndex+maxIndexってやるわけだ。そんでね。内容は頂点ですね。やってみよう。
+        // さてと。さっさと終わらせよう。
+        g.addAttribute('pointValue', 'number');
+        g.modify(v => {
+          // 関数化しなくていいだろ別に。
+          // v.p-pとnの内積を取るだけ。正ならn側、負ならnと反対側。
+          const innerProduct = (v.p.x-p.x)*n.x + (v.p.y-p.y)*n.y + (v.p.z-p.z)*n.z;
+          const pointValue = (Math.abs(innerProduct) < threshold ? 0 : innerProduct);
+          //const pointValue = getPointValueForPlane(v.p, p, n, threshold);
+          // 0か正の数か負の数が入る
+          v.a = {pointValue:pointValue};
+        });
+        // Mapに頂点組に対して新しい頂点を格納していく
+
+        // iboの頂点の組に対して2つずつ取るわけだが、それを順番に見て、pointValueの符号が違っていたらその間に頂点を追加する。
+        // 位置は決めず、両端の頂点のindexと、対応するpointValueだけ記録する。...？？indexだけでもいいのか。まあそうか。
+        g.addAttribute('indices', 'array');
+        // 既存の頂点に関しては空っぽのままとする。
+        // 頂点追加の関数addVertexを急遽作りました。無いんかい！
+        // 頂点を追加したのち、iboの成分は書き換えられるわけだが、既に存在している場合、作る過程はカットされ、iboの改変のみが行われる。
+        // まあMapって普通set,get,hasしか使わんからな。
+
+        // a,bからキーを作る
+        const getKeyString = (a, b) => `${Math.min(a, b)},${Math.max(a, b)}`;
+
+        // a,bの間に点を追加してgeomに加える処理は無かった場合に実行する。ある場合はそれを使う。加えてindexを返す。
+        const separateSegment = (geom, a, b) => {
+          const keyString = getKeyString(a, b);
+          if(vertexMap.has(keyString)){
+            const middleVertex = vertexMap.get(keyString);
+            return middleVertex.index;
+          }else{
+            // pointValueは0. 平面上にある想定なので。
+            geom.addVertex({indices:[a, b], pointValue:0});
+            const newVertex = geom.v.at(-1);
+            vertexMap.set(keyString, newVertex);
+            return newVertex.index;
+          }
+          return 0;
+        }
+
+        // segment一般に対する処理。辺と面で重複する分割が現れた場合にはどっちか一方で頂点を取り、使いまわす。
+        const createSeparatedSegments = (geom, segment) => {
+          if(segment.length === 2){
+            const [a, b] = segment;
+            const va = geom.v[a];
+            const vb = geom.v[b];
+            const {pointValue:aValue} = va.a;
+            const {pointValue:bValue} = vb.a;
+            if(aValue*bValue < 0){
+              const middleIndex = separateSegment(geom, a, b);
+              return [[a, middleIndex], [middleIndex, b]];
+            }else{
+              return [[a, b]];
+            }
+          }
+          if(segment.length === 3){
+            // すべて0以上か0以下の場合は弾く。
+            const [a, b, c] = segment;
+            const va = geom.v[a];
+            const vb = geom.v[b];
+            const vc = geom.v[c];
+            const {pointValue:aValue} = va.a;
+            const {pointValue:bValue} = vb.a;
+            const {pointValue:cValue} = vc.a;
+            if(Math.max(aValue, bValue, cValue) <= 0 || Math.min(aValue, bValue, cValue) >= 0){
+              // 1と-1が混在しない場合を先に排除する
+              return [[a, b, c]];
+            }else if(aValue*bValue*cValue === 0){
+              // cValueが0の場合に帰着させる
+              if(aValue === 0){ return createSeparatedSegments(geom, [b, c, a]); }
+              if(bValue === 0){ return createSeparatedSegments(geom, [c, a, b]); }
+              // aとbの間に1つ取る
+              const middleIndex = separateSegment(g, a, b);
+              return [[a, middleIndex, c], [c, middleIndex, b]];
+            }else{
+              // 1と-1が混在する場合。うち2つは同じ符号になっている。どの2つかで分ける。
+              // aとcが同符号の場合に帰着させる。
+              if(aValue*bValue > 0){ return createSeparatedSegments(geom, [b, c, a]); }
+              if(bValue*cValue > 0){ return createSeparatedSegments(geom, [c, a, b]); }
+
+              const middleIndexAB = separateSegment(geom, a, b);
+              const middleIndexBC = separateSegment(geom, b, c);
+              return [
+                [a, middleIndexAB, c],
+                [c, middleIndexAB, middleIndexBC],
+                [middleIndexAB, b, middleIndexBC]
+              ];
+            }
+          }
+          return [segment];
+        }
+
+        for(const ibo of Object.values(g.ibos)){
+          // 逆サーチして、分裂する成分の配列を排除しつつ、新しい配列を別枠で管理して順にpushしていき、後で丸ごと追加すればいいと思う。
+          const newSegments = [];
+
+          // ...
+          for(const segment of ibo){
+            // segmentは長さ2または3の配列である。
+            // 2の場合は(a,b)でなんかやる。3の場合はa,b,cだとして(a,b),(b,c),(c,a)で同じことをする。
+            // 2の場合は1,-1ケースしかないが3の場合は1,-1,1/-1/0で3通りある。めんどう...つまり追加頂点は2つの場合と3つの場合があるのね。
+            // そのあとの場合分けも何かと面倒です...まあここが一番面倒で、ここさえクリアすれば後は単純作業だけど。
+            newSegments.push(...createSeparatedSegments(g, segment));
+          }
+          ibo.length = 0;
+          ibo.push(...newSegments);
+        }
+
+        // う～ん。
+        // やることとしてはiboの書き換えと頂点の追加だけですね。位置とかも特に決めるわけではない。
+        return g;
       }
-      knife(){
+      knife(pointVector = [0,0,0], normalVector = [1,0,0], options = {}){
         // cutのジオメトリを元にしてこっちのジオメトリに頂点とiboを追加する
+        const {threshold = 1e-9, keepPointValue = false} = options;
+
+        const cutGeom = this.cut(pointVector, normalVector, threshold);
+        // 追加頂点にはこれといって属性を追加しないので、そのまま増やす。
+        // 据え置き頂点はindexが対応している
+        // 追加頂点はブランクで生成したものに値を付与するので中身はどうでもいい
+        const newVertexCount = cutGeom.count-this.count;
+        for(let i=0; i<newVertexCount; i++){
+          this.addVertex();
+        }
+
+        // indicesが空っぽかどうか見て長さ2の配列だったら補間してセットする。おわり。
+        this.modify((v) => {
+          const {indices} = cutGeom.v[v.index].a;
+          if(indices.length === 0){ return; }
+          const {pointValue:valueA} = cutGeom.v[indices[0]].a;
+          const {pointValue:valueB} = cutGeom.v[indices[1]].a;
+          // vaとvbで補間してvにセット
+          const va = this.v[indices[0]];
+          const vb = this.v[indices[1]];
+          const ratio = Math.abs(valueA)/(Math.abs(valueA) + Math.abs(valueB));
+          v.a = Vertex.getLerpedVertexValues(va, vb, ratio);
+        });
+
+        // pointValueが補間値になってしまっては困るので、
+        // 補間作業が終わってから必要に応じて付与する
+        if(keepPointValue){
+          this.addAttribute('pointValue', 'number');
+          this.modify((v) => {
+            const {pointValue:cutGeomPointValue} = cutGeom.v[v.index].a;
+            v.a = {pointValue:cutGeomPointValue};
+          })
+        }
+
+        for(const [iboName, ibo] of Object.entries(cutGeom.ibos)){
+          this.ibos[iboName].length = 0;
+          this.ibos[iboName].push(...ibo);
+        }
       }
-      bisect(){
+      bisect(pointVector = [0,0,0], normalVector = [1,0,0], options = {}){
         // cutのジオメトリを元にして2種類のジオメトリを生成する
+        const {threshold = 1e-9, keepPointValue = false} = options;
+
+        const knifedGeom = this.copy();
+        knifedGeom.knife(pointVector, normalVector, {threshold, keepPointValue:true});
+        knifedGeom.addAttribute('flag', 'boolean');
+        const upper = knifedGeom;
+        const lower = upper.copy();
+
+        upper.modify((v) => {
+          const {pointValue} = v.a;
+          v.a = {flag:(pointValue >= 0)};
+        });
+        const upperGeometry = upper.subCopy('flag');
+        upperGeometry.removeAttribute('flag');
+
+        lower.modify((v) => {
+          const {pointValue} = v.a;
+          v.a = {flag:(pointValue <= 0)};
+        });
+        const lowerGeometry = lower.subCopy('flag');
+        lowerGeometry.removeAttribute('flag');
+
+        if(!keepPointValue){
+          upperGeometry.removeAttribute('pointValue');
+          lowerGeometry.removeAttribute('pointValue');
+        }
+
+        return [upperGeometry, lowerGeometry];
       }
       async saveObj(name = 'geometry3d', options = {}){
         // uvがあるかどうかで分ける
@@ -12826,6 +13718,94 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
       static triangleFan(params = {}){
         const triangleFan = createTriangleFan(this, params);
         return triangleFan;
+      }
+      static tessPlane(contours, options){
+        // triangulateでv,fを出す（p,f）
+        // p,fに言い換えてgeometryを作る。nは0,0,1で統一
+        // 出力
+        const {rule = 'odd'} = options;
+        const res = triangulate(contours, {rule:rule, merge:true, size:2});
+
+        const g = Geometry3D.create(res.v.length);
+        g.modify((v) => {
+          const p = res.v[v.index];
+          v.p = [p.x, p.y, 0];
+          v.n = [0,0,1];
+        });
+        g.f = res.f;
+
+        return g;
+      }
+      static tessBoard(contours, options){
+        // 同じようにやる。法線は0,0,1と0,0,-1でそれぞれ作る
+        // それとは別に境界線の方も...こっちはnonzeroかevenoddか選べるようにしよう。とにかく線を出せればいい
+        // 帯を作り、あとは帯単位でfaceNormals()を実行する
+        // 位置を適当にずらし、compositeで全部くっつけて出力する。以前はこれができなかったのでダイレクトにやるしかなかった。
+        // いちいちoffset+=ってやってるのはcompositeです。面倒......
+
+        const {rule = 'odd', thickness = 1} = options;
+        const res = triangulate(contours, {rule:rule, merge:true, size:2});
+        const loops = triangulate(contours, {rule:rule, boundaryOnly:true, size:2});
+
+        const gUpper = Geometry3D.create(res.v.length);
+        gUpper.modify((v) => {
+          const p = res.v[v.index];
+          v.p = [p.x, p.y, thickness*0.5];
+          v.n = [0,0,1];
+        });
+        gUpper.f = res.f;
+
+        const gLower = Geometry3D.create(res.v.length);
+        gLower.modify((v) => {
+          const p = res.v[v.index];
+          v.p = [p.x, p.y, -thickness*0.5];
+          v.n = [0,0,-1];
+        });
+        // fをいじる
+        const lowerF = [];
+        for(let i=0; i<res.f.length; i+=3){ lowerF.push(res.f[i], res.f[i+2], res.f[i+1]); }
+        gLower.f = lowerF;
+
+        // 最後に側面を作ってcompositeしておわり
+        // 曲線の向きはz+から見て反時計回りなので、面の向きとしては上、下、次の上、次いで次の上、下、次の下ですね。
+        const lineVertices = [];
+        const lineIndices = [];
+        for(let i=0; i<loops.length; i++){
+          const eachLoop = loops[i];
+          const loopLength = Math.floor(eachLoop.length/2);
+          const offset = Math.floor(lineIndices.length/2);
+          for(let k=0; k<loopLength; k++){
+            lineVertices.push(eachLoop[2*k], eachLoop[2*k+1]);
+            lineIndices.push(k + offset, ((k+1)%loopLength) + offset);
+          }
+        }
+
+        // 2で割って2倍するので結局そのままでいいね
+        const gSide = Geometry3D.create(lineVertices.length);
+        gSide.modify((v) => {
+          // 偶数が上で奇数が下
+          const n = Math.floor(v.index/2);
+          const position = lineVertices.slice(2*n, 2*n+2);
+          if(v.index % 2 === 0){
+            v.p = [...position, thickness*0.5];
+          }else{
+            v.p = [...position, -thickness*0.5];
+          }
+        });
+        // 側面のインデックスを作る
+        const sideFaces = [];
+        for(let i=0; i<lineIndices.length; i+=2){
+          const a = lineIndices[i];
+          const b = lineIndices[i+1];
+          sideFaces.push(2*a, 2*a+1, 2*b, 2*b, 2*a+1, 2*b+1);
+        }
+        gSide.f = sideFaces;
+        // 側面の法線を計算する
+        gSide.faceNormals();
+
+        const g = gUpper.copy().composite(gLower).composite(gSide);
+
+        return g;
       }
     }
     Geometry3D.is3D = true;
@@ -13769,6 +14749,8 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
 
     const {Geometry, Geometry3D, GeometryBuilder} = foxGeometryTools;
 
+    const {triangulate} = foxTess;
+
     // よく分からないおもちゃ
     // GridSpace.
     // Map機能を援用したグリッドスペースジェネレータ
@@ -13922,11 +14904,13 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
               return {data:[[data[0],data[1],data[2]]],v:data[3]};
           }
         }else if(Array.isArray(data[0])){
-          // 配列、ないしは配列の配列。
+          // 配列、ないしは配列の配列、ないしはVectaの配列。
           if(typeof(data[0][0]) === 'number' && typeof(data[1]) === 'number'){
             return {data:[data[0]], v:data[1]};
           }else if(Array.isArray(data[0][0]) && typeof(data[1]) === 'number'){
             return {data:data[0], v:data[1]};
+          }else if(data[0][0] instanceof Vecta && typeof(data[1]) === 'number'){
+            return {data:data[0].map(v => v.array()), v:data[1]};
           }
         }else if(data[0] instanceof Vecta){
           // Vecta対応
@@ -14953,6 +15937,7 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
     // バグ対応！
     // 全部閉路なのでZは要らないですね...
     // というかまあこれでいいでしょう。なお、前後の半角はトリミングされるようです。
+    // CがQと一緒になってたので直しました。Cめったに出てこないんで間違えても仕方ないですね。
     function parseCmdToText(cmd){
       let result = "";
       //for(let i=0; i<cmd.length-1; i++){
@@ -14970,7 +15955,7 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
             result += `L ${x} ${y} `;
             break;
           case "C":
-            result += `C ${x1} ${y1} ${x} ${y} `;
+            result += `C ${x1} ${y1} ${x2} ${y2} ${x} ${y} `;
             break;
           case "Z":
             result += `Z `;

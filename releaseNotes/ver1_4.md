@@ -258,8 +258,65 @@ nameが第一引数、第二引数はオプションで、uv:trueとするとuv�
 　たとえば同じVectaを値を変えてその都度arrayを取るような方法で実現できるため、すべてVectaであるとして扱う場合はあまりなさそうだと。  
 　でもあった方がいいので次のバージョンでは使えます。  
 ### RandomSystemの関数にrandomProbを追加  
-　引数は2つの配列。candidatesとprobs.probsの対応する候補が該当する数の大きさの割合で選ばれる。  
+　引数は2つの配列。candidatesとprobs. probsの対応する候補が該当する数の大きさの割合で選ばれる。  
 　たとえば[a,b,c],[4,4,2]なら4:4:2で選ばれる。0を置くと選ばれないなど、柔軟に対応できる。  
 ### CameraControllerのパラメータにnoRotationを追加  
 　フラグ。false/true. trueにすると回転は実行されず、回転の操作で平行移動する。ダブルスワイプや右クリックの処理は存在しない形になる。  
 　2Dへの応用で必要かもしれないので。  
+
+## 1.4.4
+テクスチャ、フレームバッファの導入。ジオメトリ関連の追加メソッド（分割など）。  
+
+### GridSpaceのVecta配列対応  
+GridSpaceでset,removeの際にVectaの配列でもOKにした。前回の対応ミス。  
+### domUtilsにShetchRunnerを導入  
+まあ特に今のところできることは無いが...sketchにfireをかますといつものドムコンをやってくれる。  
+またrunでloopFunctionをループ実行してくれる。getterのlooperでルーパーが取得できるので、それ使っていろいろやったりできる。  
+### parseCmdToTextのCの処理のバグを修正  
+parseCmdToTextはCの解釈がQと同じになっており、バグです。修正しました。  
+文字のパスって普通MLQZなんですよ。Cが入ってるのは稀で...ごめんなさい。  
+### GeometryにaddVertexを追加  
+頂点追加関数。引数が無い場合は同じattribute setの頂点が単純に増えるだけ。  
+オブジェクトで指定することも可能。一度に1つだけ追加できる。  
+### Attributeの初期化でcolor系を白で初期化  
+空配列はあり得ないだろうということで、白色にした。color3,color4,color3_255,color4_255の4種類。  
+### MT3にlerpを実装  
+MT3にもlerpを追加。MT4と同じもので、線形補間。  
+### VertexとAttributeにlerpを導入  
+getLerpedAttributeValueは2つのアトリビュートと割合から補間されたアトリビュートの「値」を計算して返す。  
+getLerpedVertexValuesは2つのVertexの共通のアトリビュート（名前、型共に一致）に対して補間値を計算し、バリューの一覧のオブジェクトを返す。  
+それぞれアトリビュートやVertexを返す形になってないのは結局必要なのが「それ」であってアトリビュートやVertexそのものではないため。  
+### cut, knife, bisectをGeometry3Dに導入  
+cutだが、元のジオメトリを点と平面で区切って、追加頂点を付与して、色々付与したものを作る。  
+頂点の追加はIBOに基づいて行われる。辺の場合も、面の場合もそう。2か3だが。  
+knifeは切れ目を入れてIBOもそれに応じて分割する。ジオメトリとしてはそのままである。  
+bisectは配列の形で2つのジオメトリを出力する。法線方向と、逆方向。  
+### Geometry3DにshowPositionsとshowNormalsを導入
+それぞれpの一覧とnの一覧を出力するもの。  
+### triangulateのoddのエイリアスにevenoddを追加  
+まあ2Dだとevenoddだからなぁ。そういうわけでevenoddって書いちゃってもOKにすることになった。  
+### Geometry3DにtessPlaneとtessBoardを導入  
+第一引数はcontoursで、第二引数はオプションで、今のところruleとthicknessだけ。planeはruleだけ。さしあたりそれだけ。  
+boardは厚みがある。側面は別メッシュで法線を取ってある。
+### cube_pxなどのエイリアスにpxなどを追加  
+cubeTextureでターゲット指定する際のcube_px,cube_nx,...などをpx,nx,...でも可とするエイリアスの追加。  
+今回はこのように非破壊的な拡張変更が多いですね。  
+### TextureWrapper系を実装  
+Texture2DWrapper, TextureCubeWrapper, Texture2DArrayWrapper, Texture3DWrapperを導入。ついでにSamplerWrapper.  
+サンプラーはサンプラで管理するのでそれについての機能は用意されていないです。  
+SamplerWrapperを用意しないことで描画しても特にエラーが出ないんですがじきに慣れると思うので特に対策はしてません。  
+いずれも作る際の引数はglとフォーマットタイプだけ。  
+initですが、2Dの場合はソース指定できるんですが、それ以外はnull固定にしています。複数だとまとめて指定するのが面倒なのでそこはupdateで。  
+initの引数はindexと、params. その内容はwidth,height,2Dの場合はsrc,premul,alignmentで3Dと2DArrayはdepthとかそんな感じ。  
+updateの引数はindex,src,あとはおそらくpremulとalignmentしか使わないかも。  
+alignmentは4バイト単位で採取するのを1,2,8にしたい場合に使う。  
+SamplerWrapperはセッターでfilter,wrap,compareを指定する。  
+generateMipmapでミップマップが作成される。これはそのときのテクスチャの内容に対して作成されるのでinitやupdateの後で実行しなければならない。   
+filterのminでlinear_mipmap_linearすると適用される。  
+### FramebufferWrapperを導入  
+bind,unbind,attachTexture,attachRenderbufferがある。  
+### VAOWrapper.createを引数列挙で実行可能にする
+gl, count, layout, dictで作れるようにした。  
+
+今回の更新は以上です。textureとfboに関してはいずれ、createToolsで作れるようにできればと思います。できるのか？  
+まあいちいちなんとかWrapperって書くのめんどうなので、いずれそうなると思う。  
