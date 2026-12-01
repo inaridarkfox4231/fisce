@@ -320,3 +320,27 @@ gl, count, layout, dictで作れるようにした。
 
 今回の更新は以上です。textureとfboに関してはいずれ、createToolsで作れるようにできればと思います。できるのか？  
 まあいちいちなんとかWrapperって書くのめんどうなので、いずれそうなると思う。  
+
+## 1.4.5  
+前回の更新のちょっとしたバグの修正、createTextureTools, blendSnipet.  
+### RenderSystemにcreateTextureToolsを追加  
+第一引数はglでそれ以降は似たような感じ。layoutとdictで作る。  
+texturesとsamplers.  
+texturesはtexture,init,updateでtextureがまず名前、型、フォーマットタイプ。initは名前、index, あとはソース、配列形式で幅、premulとか。  
+updateはlayerのみ用意。cubeや2d_arrayの場合にソースをハメるのに使える。ただこっちでハメなくてもいい場合は使わない。  
+samplersはsampler,filter,wrap,compare,bindで、ここでバインドしちゃえば外に出す必要も無かったりする。  
+もちろん出してもいいが。{texture,sampler}という形になり、ここから取る。  
+## foxTessのimportをfoxApplicationsからfoxGeometryToolsに移動  
+バグです。なので1.4.4ではtessPlaneとtessBoardが使えない。なんてこった。  
+## setMatricesのoptionにtransform,dictを追加  
+記述方法はGeometry3Dと同じです。resetが必要な場合は別途指示します。  
+## blendSnipetを一通り用意  
+multiplyとかscreenなど。クリッピングを0,1,2で指定できる。  
+注意点としては、RGBについては乗算前であることが前提のため、テクスチャから採取したrgbaの場合はrgbをaで割る処理が必須になる。  
+場合によってはrgbをaで割った後でさらに0～1でclampしないといけない場合もある。
+表現などでアルファを別途決める場合にはそのように決めたアルファとRGB値だけで足りる（円から外を滑らかに透明にする場合など）。  
+面倒なので、createBlendColorの中にfitという関数を用意した。fit(tex)を使えば問題なく処理できる。  
+イメージ：add(fit(tex0), fit(tex1), 0); screen(color, fit(tex1)); など...
+計算結果としてのvec4は乗算済みの内容なので、通常のone,one_minus_src_alphaの場合であれば、そのまま出力すれば足りる。  
+createBlendColorはすべてのブレンドスニペットに含まれているので、常に使用可能。  
+言い方は悪いがtextureの場合に思考停止でfitをかますだけでいいです。  

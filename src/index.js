@@ -6,7 +6,7 @@
  * @copyright 2026
  * @author fisce
  * @license ISC
- * @version 1.4.4
+ * @version 1.4.5
  */
 
 (function (global, factory) {
@@ -9815,6 +9815,79 @@ mat4 coreHinge(in vec3 origin, in vec3 axis, in float t){
   );
   return beginT * rot * endT;
 }
+`,
+'createBlendColor':`
+vec4 fit(in vec4 tex){
+  vec4 result = tex;
+  if(result.a > 0.0){ result.rgb /= result.a; }
+  result = clamp(result, vec4(0.0), vec4(1.0));
+  return result;
+}
+vec4 createBlendColor(in vec3 blend_color, in vec4 src, in vec4 dst, in int type){
+  vec3 src_color = dst.a * blend_color + (1.0 - dst.a) * src.rgb;
+  if (type == 0) {
+    // 通常のblend(source-over)
+    return vec4(
+      src.a * src_color + (1.0 - src.a) * dst.a * dst.rgb,
+      src.a + dst.a - src.a * dst.a
+    );
+  }
+  if (type == 1) {
+    // clip_onバージョン(source-atop)
+    return vec4(
+      src.a * src_color * dst.a + (1.0 - src.a) * dst.a * dst.rgb,
+      dst.a
+    );
+  }
+  if (type == 2) {
+    // clip_offバージョン(source-in)
+    return vec4(
+      src.a * src_color * dst.a,
+      src.a * dst.a
+    );
+  }
+  return vec4(1.0);
+}
+`,
+'blendUtils':`
+float b_max(in vec3 c) { return max(max(c.r, c.g), c.b); }
+float b_min(in vec3 c) { return min(min(c.r, c.g), c.b); }
+float b_lum(in vec3 c) { return c.r * 0.3 + c.g * 0.59 + c.b * 0.11; }
+float b_sat(in vec3 c) { return b_max(c) - b_min(c); }
+vec3 b_clipColor(in vec3 c) {
+  float l = b_lum(c);
+  vec2 uv = vec2(b_min(c), b_max(c));
+  if (uv.x < 0.0) {
+    c = vec3(l) + vec3(l) * vec3(c - l) / (l - uv.x);
+  }
+  if (uv.y > 1.0) {
+    c = vec3(l) + vec3(1.0 - l) * vec3(c - l) / (uv.y - l);
+  }
+  return c;
+}
+vec3 b_setLum(in vec3 c, in float l){
+  float d = l - b_lum(c);
+  return b_clipColor(c + vec3(d));
+}
+vec3 b_setSat(in vec3 c, in float s) {
+  float cMax = b_max(c);
+  float cMin = b_min(c);
+  float cMid = c.r + c.g + c.b - cMax - cMin;
+  if (cMax > cMin) {
+    float mid = ((cMid - cMin) / (cMax - cMin)) * s;
+    if (c.r >= max(c.g, c.b)) {
+      if (c.g >= c.b) { return vec3(s, mid, 0.0); }
+      else { return vec3(s, 0.0, mid); }
+    } else if (c.g >= max(c.b, c.r)) {
+      if (c.b >= c.r) { return vec3(0.0, s, mid); }
+      else { return vec3(mid, s, 0.0); }
+    } else {
+      if (c.r >= c.g) { return vec3(mid, 0.0, s); }
+      else { return vec3(0.0, mid, s); }
+    }
+  }
+  return vec3(0.0);
+}
 `
     };
 
@@ -9830,33 +9903,6 @@ vec3 hsv2rgb(in vec3 color){
   return color.z * mix(vec3(1.0), rgb, color.y);
 }
 vec3 hsv2rgb(in float r, in float g, in float b){ return hsv2rgb(vec3(r, g, b)); }
-`,
-'overlay':`
-vec3 overlay(in vec3 src, in vec3 dst){
-  vec3 result;
-    if(dst.r < 0.5){ result.r = 2.0*src.r*dst.r; }else{ result.r = 2.0*(src.r+dst.r-src.r*dst.r)-1.0; }
-    if(dst.g < 0.5){ result.g = 2.0*src.g*dst.g; }else{ result.g = 2.0*(src.g+dst.g-src.g*dst.g)-1.0; }
-    if(dst.b < 0.5){ result.b = 2.0*src.b*dst.b; }else{ result.b = 2.0*(src.b+dst.b-src.b*dst.b)-1.0; }
-  return result;
-}
-vec3 overlay(in float srcRed, in float srcGreen, in float srcBlue, in float dstRed, in float dstGreen, in float dstBlue){
-  return overlay(vec3(srcRed, srcGreen, srcBlue), vec3(dstRed, dstGreen, dstBlue));
-}
-`,
-'softLight':`
-vec3 softLight(in vec3 src, in vec3 dst){
-  vec3 result;
-  if(src.r < 0.5){ result.r = 2.0*src.r*dst.r + dst.r*dst.r*(1.0-2.0*src.r); }
-  else{ result.r = 2.0*dst.r*(1.0-src.r) + sqrt(dst.r)*(2.0*src.r-1.0); }
-  if(src.g < 0.5){ result.g = 2.0*src.g*dst.g + dst.g*dst.g*(1.0-2.0*src.g); }
-  else{ result.g = 2.0*dst.g*(1.0-src.g) + sqrt(dst.g)*(2.0*src.g-1.0); }
-  if(src.b < 0.5){ result.b = 2.0*src.b*dst.b + dst.b*dst.b*(1.0-2.0*src.b); }
-  else{ result.b = 2.0*dst.b*(1.0-src.b) + sqrt(dst.b)*(2.0*src.b-1.0); }
-  return result;
-}
-vec3 softLight(in float srcRed, in float srcGreen, in float srcBlue, in float dstRed, in float dstGreen, in float dstBlue){
-  return softLight(vec3(srcRed, srcGreen, srcBlue), vec3(dstRed, dstGreen, dstBlue));
-}
 `,
 'transform':`
 void applyTransformP(inout vec3 p, in mat4 tf){
@@ -10291,6 +10337,304 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r, in float threshold){
 }
 vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
   return slerpQ(q1, q2, r, 1e-10);
+}
+`,
+'blend':`
+#lib createBlendColor;
+vec4 blend(in vec4 src, in vec4 dst){
+  // 通常のvec4同士のブレンド
+  return vec4(
+    src.a * src.rgb + (1.0 - src.a) * dst.a * dst.rgb,
+    src.a + dst.a - src.a * dst.a
+  );
+}
+`,
+'clip_on':`
+#lib createBlendColor;
+vec4 clip_on(in vec4 src, in vec4 dst){
+  // onなので対象がクリップされていて、そこに色を置くイメージ。
+  // つまり対象はいわゆる透過画像であることが想定される。
+  // srcをdstに置く。dstのところだけに色を置く。dst.a=1.0のところはblendと同じ。
+  return vec4(
+    src.a * src.rgb * dst.a + dst.a * dst.rgb * (1.0 - src.a),
+    dst.a
+  );
+}
+`,
+'clip_off':`
+#lib createBlendColor;
+vec4 clip_off(in vec4 src, in vec4 dst){
+  // offなので、透過画像でくりぬく、切り取るとかそういうイメージ。
+  // つまり乗せる方が透過画像であることが想定されるが、
+  // 乗せられる方も不透明でなければ描画されない。
+  return vec4(
+    src.a * src.rgb * dst.a,
+    src.a * dst.a
+  );
+}
+`,
+'xor':`
+#lib createBlendColor;
+vec4 xor(in vec4 src, in vec4 dst){
+  // 両方が不透明な場合にそこが排除される。排他描画。
+  return vec4(
+    src.a * src.rgb * (1.0 - dst.a) + dst.a * dst.rgb * (1.0 - src.a),
+    src.a + dst.a - 2.0*src.a*dst.a
+  );
+}
+`,
+'erase':`
+#lib createBlendColor;
+vec4 erase(in vec4 src, in vec4 dst){
+  // 消しゴム。
+  // 乗せる方が不透明なほどそこが消える。もちろん描画先の透明度も反映される。
+  return vec4(
+    dst.a * dst.rgb * (1.0 - src.a),
+    dst.a * (1.0 - src.a)
+  );
+}
+`,
+'add':`
+#lib createBlendColor;
+vec4 add(in vec4 src, in vec4 dst){
+  // いわゆる加算合成。
+  return vec4(
+    src.a * src.rgb + dst.a * dst.rgb,
+    min(1.0, src.a + dst.a)
+  );
+}
+`,
+'multiply':`
+#lib createBlendColor;
+vec4 multiply(in vec4 src, in vec4 dst, in int type){
+  // 乗算
+  vec3 blend_color = src.rgb * dst.rgb;
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 multiply3(in vec3 src, in vec3 dst){
+  return multiply(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 multiply3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return multiply(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'screen':`
+#lib createBlendColor;
+vec4 screen(in vec4 src, in vec4 dst, in int type){
+  // スクリーン
+  vec3 blend_color = src.rgb + dst.rgb - src.rgb * dst.rgb;
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 screen3(in vec3 src, in vec3 dst){
+  return screen(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 screen3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return screen(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'hard_light':`
+#lib createBlendColor;
+vec4 hard_light(in vec4 src, in vec4 dst, in int type){
+  // ハードライト
+  vec3 blend_color;
+  blend_color.r = (src.r < 0.5 ? 2.0 * src.r * dst.r : 2.0 * (src.r + dst.r - src.r * dst.r) - 1.0);
+  blend_color.g = (src.g < 0.5 ? 2.0 * src.g * dst.g : 2.0 * (src.g + dst.g - src.g * dst.g) - 1.0);
+  blend_color.b = (src.b < 0.5 ? 2.0 * src.b * dst.b : 2.0 * (src.b + dst.b - src.b * dst.b) - 1.0);
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 hard_light3(in vec3 src, in vec3 dst){
+  return hard_light(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 hard_light3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return hard_light(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'overlay':`
+#lib createBlendColor;
+vec4 overlay(in vec4 src, in vec4 dst, in int type){
+  // オーバーレイ。その色に近づける感じ。白黒固定。
+  vec3 blend_color;
+  blend_color.r = (dst.r < 0.5 ? 2.0 * src.r * dst.r : 2.0 * (src.r + dst.r - src.r * dst.r) - 1.0);
+  blend_color.g = (dst.g < 0.5 ? 2.0 * src.g * dst.g : 2.0 * (src.g + dst.g - src.g * dst.g) - 1.0);
+  blend_color.b = (dst.b < 0.5 ? 2.0 * src.b * dst.b : 2.0 * (src.b + dst.b - src.b * dst.b) - 1.0);
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 overlay3(in vec3 src, in vec3 dst){
+  return overlay(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 overlay3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return overlay(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'darken':`
+#lib createBlendColor;
+vec4 darken(in vec4 src, in vec4 dst, in int type){
+  // 暗い方に合わせる
+  vec3 blend_color = min(src.rgb, dst.rgb);
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 darken3(in vec3 src, in vec3 dst){
+  return darken(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 darken3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return darken(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'lighten':`
+#lib createBlendColor;
+vec4 lighten(in vec4 src, in vec4 dst, in int type){
+  // 明るい方に合わせる
+  vec3 blend_color = max(src.rgb, dst.rgb);
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 lighten3(in vec3 src, in vec3 dst){
+  return lighten(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 lighten3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return lighten(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'dodge':`
+#lib createBlendColor;
+vec4 dodge(in vec4 src, in vec4 dst, in int type){
+  // 白く焼く
+  vec3 blend_color;
+  blend_color.r = (src.r < 1.0 ? min(1.0, dst.r / (1.0 - src.r)) : 1.0);
+  blend_color.g = (src.g < 1.0 ? min(1.0, dst.g / (1.0 - src.g)) : 1.0);
+  blend_color.b = (src.b < 1.0 ? min(1.0, dst.b / (1.0 - src.b)) : 1.0);
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 dodge3(in vec3 src, in vec3 dst){
+  return dodge(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 dodge3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return dodge(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'burn':`
+#lib createBlendColor;
+vec4 burn(in vec4 src, in vec4 dst, in int type){
+  // 黒焦げにする
+  vec3 blend_color;
+  blend_color.r = (src.r > 0.0 ? 1.0 - min(1.0, (1.0 - dst.r) / src.r) : 0.0);
+  blend_color.g = (src.g > 0.0 ? 1.0 - min(1.0, (1.0 - dst.g) / src.g) : 0.0);
+  blend_color.b = (src.b > 0.0 ? 1.0 - min(1.0, (1.0 - dst.b) / src.b) : 0.0);
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 burn3(in vec3 src, in vec3 dst){
+  return burn(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 burn3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return burn(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'difference':`
+#lib createBlendColor;
+vec4 difference(in vec4 src, in vec4 dst, in int type){
+  // 差の絶対値
+  vec3 blend_color = abs(src.rgb - dst.rgb);
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 difference3(in vec3 src, in vec3 dst){
+  return difference(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 difference3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return difference(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'soft_light':`
+#lib createBlendColor;
+vec4 soft_light(in vec4 src, in vec4 dst, in int type){
+  // ソフトライト。滑らかなオーバーレイ
+  vec3 sub_blend_color;
+  sub_blend_color.r = (dst.r < 0.25 ? ((16.0 * dst.r - 12.0) * dst.r + 4.0) * dst.r : sqrt(dst.r));
+  sub_blend_color.g = (dst.g < 0.25 ? ((16.0 * dst.g - 12.0) * dst.g + 4.0) * dst.g : sqrt(dst.g));
+  sub_blend_color.b = (dst.b < 0.25 ? ((16.0 * dst.b - 12.0) * dst.b + 4.0) * dst.b : sqrt(dst.b));
+  vec3 blend_color;
+  blend_color.r = (src.r < 0.5 ? dst.r - (1.0 - 2.0 * src.r) * dst.r * (1.0 - dst.r) : dst.r + (2.0 * src.r - 1.0) * (sub_blend_color.r - dst.r));
+  blend_color.g = (src.g < 0.5 ? dst.g - (1.0 - 2.0 * src.g) * dst.g * (1.0 - dst.g) : dst.g + (2.0 * src.g - 1.0) * (sub_blend_color.g - dst.g));
+  blend_color.b = (src.b < 0.5 ? dst.b - (1.0 - 2.0 * src.b) * dst.b * (1.0 - dst.b) : dst.b + (2.0 * src.b - 1.0) * (sub_blend_color.b - dst.b));
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 soft_light3(in vec3 src, in vec3 dst){
+  return soft_light(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 soft_light3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return soft_light(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'exclusion':`
+#lib createBlendColor;
+vec4 exclusion(in vec4 src, in vec4 dst, in int type){
+  // 排他。xorに似ているがブレンドをする。
+  vec3 blend_color = src.rgb + dst.rgb - 2.0 * src.rgb * dst.rgb;
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 exclusion3(in vec3 src, in vec3 dst){
+  return exclusion(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 exclusion3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return exclusion(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'hue':`
+#lib createBlendColor;
+#lib blendUtils;
+vec4 hue(in vec4 src, in vec4 dst, in int type){
+  // 乗せる方の色合いを優先し、地の方の明るさとかは保持する。
+  vec3 blend_color = b_setLum(b_setSat(src.rgb, b_sat(dst.rgb)), b_lum(dst.rgb));
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 hue3(in vec3 src, in vec3 dst){
+  return hue(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 hue3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return hue(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'saturation':`
+#lib createBlendColor;
+#lib blendUtils;
+vec4 saturation(in vec4 src, in vec4 dst, in int type){
+  // 乗せる方の明るさを優先し、地の方の色合いとかは保持する。
+  vec3 blend_color = b_setLum(b_setSat(dst.rgb, b_sat(src.rgb)), b_lum(dst.rgb));
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 saturation3(in vec3 src, in vec3 dst){
+  return saturation(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 saturation3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return saturation(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'tone':`
+#lib createBlendColor;
+#lib blendUtils;
+vec4 tone(in vec4 src, in vec4 dst, in int type){
+  // 乗せる方の色合いと明るさを優先
+  vec3 blend_color = b_setLum(src.rgb, b_lum(dst.rgb));
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 tone3(in vec3 src, in vec3 dst){
+  return tone(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 tone3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return tone(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
+}
+`,
+'luminosity':`
+#lib createBlendColor;
+#lib blendUtils;
+vec4 luminosity(in vec4 src, in vec4 dst, in int type){
+  // 地の方の色合いと明るさを優先
+  vec3 blend_color = b_setLum(dst.rgb, b_lum(src.rgb));
+  return createBlendColor(blend_color, src, dst, type);
+}
+vec3 luminosity3(in vec3 src, in vec3 dst){
+  return luminosity(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
+}
+vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+  return luminosity(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `
     };
@@ -12418,6 +12762,8 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
 
     const {unionFind, saveText} = foxUtils;
     const {clamp} = foxMathTools;
+
+    const {triangulate} = foxTess;
 
     // これだけ。とりあえず...
     class Attribute{
@@ -14736,9 +15082,12 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
   const foxApplications = (function(){
     const applications = {};
 
-    const {parseDesignDescription, parseLinkDescription, firstFormattize} = foxParse;
+    const {parseDesignDescription, parseLinkDescription, firstFormattize, createProcess} = foxParse;
     const {TypeErrorCatcher} = foxErrors;
-    const {glEnum, glTypedArray, ProgramWrapper, WBOWrapper, VBOWrapper, UBOWrapper, IBOWrapper, VAOWrapper} = webglUtils;
+    const {
+      glEnum, glTypedArray, ProgramWrapper, WBOWrapper, VBOWrapper, UBOWrapper, IBOWrapper, VAOWrapper,
+      Texture2DWrapper, TextureCubeWrapper, Texture2DArrayWrapper, Texture3DWrapper, SamplerWrapper
+    } = webglUtils;
     const {
       Easing, Damper, Tree, saveCanvas, getTextAlign, getTextBoundingRect, mapAmount, Gun,
       loadImage, loadArrayBuffer, loadJSON
@@ -14748,8 +15097,6 @@ vec4 slerpQ(in vec4 q1, in vec4 q2, in float r){
     const {coulour3} = foxColor;
 
     const {Geometry, Geometry3D, GeometryBuilder} = foxGeometryTools;
-
-    const {triangulate} = foxTess;
 
     // よく分からないおもちゃ
     // GridSpace.
@@ -18838,6 +19185,81 @@ void main(){
 
         return tools;
       }
+      static createTextureTools(gl, layout = ``, dict = {}){
+        const result = parseDesignDescription(layout, RenderSystem.TEXTURE_TOOL_DESIGN, {dict});
+        const tools = {texture:{}, sampler:{}};
+
+        const {texture = null, init = null, update = null} = result.textures;
+        if(texture !== null){
+          for(const data of texture.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools textures.texture: invalid name specification.');
+            const textureType = data.type;
+            switch(textureType){
+              case '2d':
+                tools.texture[data.name] = Texture2DWrapper.create(gl, data.formatType); break;
+              case 'cube':
+                tools.texture[data.name] = TextureCubeWrapper.create(gl, data.formatType); break;
+              case '2d_array':
+                tools.texture[data.name] = Texture2DArrayWrapper.create(gl, data.formatType); break;
+              case '3d':
+                tools.texture[data.name] = Texture3DWrapper.create(gl, data.formatType); break;
+            }
+          }
+        }
+        if(init !== null){
+          for(const data of init.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools textures.init: invalid name specification.');
+            const tex = tools.texture[data.name];
+            tex.init(data.index, {
+              src:data.src, width:data.size[0], height:data.size[1], depth:data.size[2],
+              premul:data.premul, alignment:data.alignment
+            });
+          }
+        }
+        if(update !== null){
+          for(const data of update.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools textures.update: invalid name specification.');
+            const tex = tools.texture[data.name];
+            tex.updateLayer(data.index, data.src, data.layer, {
+              premul:data.premul, alignment:data.alignment
+            });
+          }
+        }
+
+        const {sampler = null, filter = null, wrap = null, compare = null, bind = null} = result.samplers;
+        if(sampler !== null){
+          for(const data of sampler.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools samplers.sampler: invalid name specification.');
+            tools.sampler[data.name] = SamplerWrapper.create(gl);
+          }
+        }
+        if(filter !== null){
+          for(const data of filter.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools samplers.filter: invalid name specification.');
+            tools.sampler[data.name].filter = {min:data.min, mag:data.mag};
+          }
+        }
+        if(wrap !== null){
+          for(const data of wrap.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools samplers.wrap: invalid name specification.');
+            tools.sampler[data.name].wrap = {s:data.s, t:data.t, r:data.r};
+          }
+        }
+        if(compare !== null){
+          for(const data of compare.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools samplers.compare: invalid name specification.');
+            tools.sampler[data.name].compare = {mode:data.mode, func:data.func};
+          }
+        }
+        if(bind !== null){
+          for(const data of bind.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools samplers.bind: invalid name specification.');
+            tools.sampler[data.name].bind(data.index);
+          }
+        }
+
+        return tools;
+      }
     }
 
     // RenderSystemの関数に格上げ
@@ -18902,6 +19324,58 @@ void main(){
             type:'enum',
             keys:['name', 'location'],
             values:['light', 0]
+          }
+        }
+      }
+    };
+
+    RenderSystem.TEXTURE_TOOL_DESIGN = {
+      layout:{
+        textures:{
+          texture:{
+            type:'enum',
+            keys:['name', 'type', 'formatType'],
+            values:['tex0', '2d', 'rgba']
+          },
+          init:{
+            // ソースによる初期化は2Dのみ可能
+            // 2darray,3dについては配列の長さを3にする
+            type:'enum',
+            keys:['name', 'index', 'src', 'size', 'premul', 'alignment'],
+            values:['tex0', '0', null, [null, null, null], true, 4]
+          },
+          update:{
+            // レイヤー系のみ
+            type:'enum',
+            keys:['name', 'index', 'src', 'layer', 'premul', 'alignment'],
+            values:['tex0', '0', null, 0, true, 4]
+          }
+        },
+        samplers:{
+          sampler:{
+            type:'enum',
+            keys:['name'],
+            values:['smp0']
+          },
+          filter:{
+            type:'enum',
+            keys:['name', 'min', 'mag'],
+            values:['smp0', 'linear', 'linear']
+          },
+          wrap:{
+            type:'enum',
+            keys:['name', 's', 't', 'r'],
+            values:['smp0', 'clamp', 'clamp', 'clamp']
+          },
+          compare:{
+            type:'enum',
+            keys:['name', 'mode', 'func'],
+            values:['smp0', 'compare_ref_to_texture', 'lequal']
+          },
+          bind:{
+            type:'enum',
+            keys:['name', 'index'],
+            values:['smp0', 0]
           }
         }
       }
@@ -20134,7 +20608,12 @@ void main(){
       }
       setMatrices(options = {}){
         // reset:trueとすることでセットした後で自動リセット
-        const {reset = false} = options;
+        const {reset = false, transform = ``, dict = {}} = options;
+
+        // transformの記述がある場合はそれを実行する。なおresetは別途指示する。
+        if(transform.length > 0){
+          createProcess(transform, {dict:dict, executor:this.modelMatrix})();
+        }
 
         const gl = this.gl;
         const pg = this.currentProgram;
