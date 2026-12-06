@@ -6,7 +6,7 @@
  * @copyright 2026
  * @author fisce
  * @license ISC
- * @version 1.4.5
+ * @version 1.4.6
  */
 
 (function (global, factory) {
@@ -1742,6 +1742,9 @@
       run(loopFunction){
         this.looper.setLoop(loopFunction);
         this.looper.execute();
+      }
+      static create(){
+        return new this(...arguments);
       }
     }
 
@@ -9079,6 +9082,15 @@ available waveTables:
       setRotation(t=0){
         return this.init().localRotation(...arguments);
       }
+      scale(){
+        return this.localScale(...arguments);
+      }
+      translation(){
+        return this.localTranslation(...arguments);
+      }
+      rotation(){
+        return this.localRotation(...arguments);
+      }
       static create(){
         // MT4のような多彩な生成方法はないんで、単純に引数生成でいいです。
         return new this(...arguments);
@@ -9664,6 +9676,14 @@ available waveTables:
           case gl.SAMPLER_CUBE: return 'samplerCube';
           case gl.SAMPLER_2D_ARRAY: return 'sampler2DArray';
           case gl.SAMPLER_2D_SHADOW: return 'sampler2DShadow'; // sampler2DShadowを追加
+          case gl.INT_SAMPLER_2D: return 'isampler2D'; // isampler2Dを追加
+          case gl.INT_SAMPLER_CUBE: return 'isamplerCube'; // isamplerCubeを追加
+          case gl.INT_SAMPLER_2D_ARRAY: return 'isampler2DArray'; // isampler2DArrayを追加
+          case gl.INT_SAMPLER_3D: return 'isampler3D'; // isampler3Dを追加
+          case gl.UNSIGNED_INT_SAMPLER_2D: return 'usampler2D'; // usampler2Dを追加
+          case gl.UNSIGNED_INT_SAMPLER_CUBE: return 'usamplerCube'; // usamplerCubeを追加
+          case gl.UNSIGNED_INT_SAMPLER_2D_ARRAY: return 'usampler2DArray'; // usampler2DArrayを追加
+          case gl.UNSIGNED_INT_SAMPLER_3D: return 'usampler3D'; // usampler3Dを追加
           case gl.FLOAT_MAT2: return 'mat2';
           case gl.FLOAT_MAT3: return 'mat3';
           case gl.FLOAT_MAT4: return 'mat4';
@@ -10411,10 +10431,13 @@ vec4 multiply(in vec4 src, in vec4 dst, in int type){
   vec3 blend_color = src.rgb * dst.rgb;
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 multiply3(in vec3 src, in vec3 dst){
+vec4 multiply(in vec4 src, in vec4 dst){
+  return multiply(src, dst, 0);
+}
+vec3 multiply(in vec3 src, in vec3 dst){
   return multiply(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 multiply3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 multiply(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return multiply(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10425,10 +10448,13 @@ vec4 screen(in vec4 src, in vec4 dst, in int type){
   vec3 blend_color = src.rgb + dst.rgb - src.rgb * dst.rgb;
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 screen3(in vec3 src, in vec3 dst){
+vec4 screen(in vec4 src, in vec4 dst){
+  return screen(src, dst, 0);
+}
+vec3 screen(in vec3 src, in vec3 dst){
   return screen(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 screen3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 screen(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return screen(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10442,10 +10468,13 @@ vec4 hard_light(in vec4 src, in vec4 dst, in int type){
   blend_color.b = (src.b < 0.5 ? 2.0 * src.b * dst.b : 2.0 * (src.b + dst.b - src.b * dst.b) - 1.0);
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 hard_light3(in vec3 src, in vec3 dst){
+vec4 hard_light(in vec4 src, in vec4 dst){
+  return hard_light(src, dst, 0);
+}
+vec3 hard_light(in vec3 src, in vec3 dst){
   return hard_light(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 hard_light3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 hard_light(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return hard_light(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10459,10 +10488,13 @@ vec4 overlay(in vec4 src, in vec4 dst, in int type){
   blend_color.b = (dst.b < 0.5 ? 2.0 * src.b * dst.b : 2.0 * (src.b + dst.b - src.b * dst.b) - 1.0);
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 overlay3(in vec3 src, in vec3 dst){
+vec4 overlay(in vec4 src, in vec4 dst){
+  return overlay(src, dst, 0);
+}
+vec3 overlay(in vec3 src, in vec3 dst){
   return overlay(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 overlay3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 overlay(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return overlay(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10473,10 +10505,13 @@ vec4 darken(in vec4 src, in vec4 dst, in int type){
   vec3 blend_color = min(src.rgb, dst.rgb);
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 darken3(in vec3 src, in vec3 dst){
+vec4 darken(in vec4 src, in vec4 dst){
+  return darken(src, dst, 0);
+}
+vec3 darken(in vec3 src, in vec3 dst){
   return darken(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 darken3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 darken(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return darken(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10487,10 +10522,13 @@ vec4 lighten(in vec4 src, in vec4 dst, in int type){
   vec3 blend_color = max(src.rgb, dst.rgb);
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 lighten3(in vec3 src, in vec3 dst){
+vec4 lighten(in vec4 src, in vec4 dst){
+  return lighten(src, dst, 0);
+}
+vec3 lighten(in vec3 src, in vec3 dst){
   return lighten(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 lighten3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 lighten(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return lighten(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10504,10 +10542,13 @@ vec4 dodge(in vec4 src, in vec4 dst, in int type){
   blend_color.b = (src.b < 1.0 ? min(1.0, dst.b / (1.0 - src.b)) : 1.0);
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 dodge3(in vec3 src, in vec3 dst){
+vec4 dodge(in vec4 src, in vec4 dst){
+  return dodge(src, dst, 0);
+}
+vec3 dodge(in vec3 src, in vec3 dst){
   return dodge(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 dodge3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 dodge(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return dodge(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10521,10 +10562,13 @@ vec4 burn(in vec4 src, in vec4 dst, in int type){
   blend_color.b = (src.b > 0.0 ? 1.0 - min(1.0, (1.0 - dst.b) / src.b) : 0.0);
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 burn3(in vec3 src, in vec3 dst){
+vec4 burn(in vec4 src, in vec4 dst){
+  return burn(src, dst, 0);
+}
+vec3 burn(in vec3 src, in vec3 dst){
   return burn(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 burn3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 burn(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return burn(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10535,10 +10579,13 @@ vec4 difference(in vec4 src, in vec4 dst, in int type){
   vec3 blend_color = abs(src.rgb - dst.rgb);
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 difference3(in vec3 src, in vec3 dst){
+vec4 difference(in vec4 src, in vec4 dst){
+  return difference(src, dst, 0);
+}
+vec3 difference(in vec3 src, in vec3 dst){
   return difference(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 difference3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 difference(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return difference(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10556,10 +10603,13 @@ vec4 soft_light(in vec4 src, in vec4 dst, in int type){
   blend_color.b = (src.b < 0.5 ? dst.b - (1.0 - 2.0 * src.b) * dst.b * (1.0 - dst.b) : dst.b + (2.0 * src.b - 1.0) * (sub_blend_color.b - dst.b));
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 soft_light3(in vec3 src, in vec3 dst){
+vec4 soft_light(in vec4 src, in vec4 dst){
+  return soft_light(src, dst, 0);
+}
+vec3 soft_light(in vec3 src, in vec3 dst){
   return soft_light(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 soft_light3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 soft_light(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return soft_light(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10570,10 +10620,13 @@ vec4 exclusion(in vec4 src, in vec4 dst, in int type){
   vec3 blend_color = src.rgb + dst.rgb - 2.0 * src.rgb * dst.rgb;
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 exclusion3(in vec3 src, in vec3 dst){
+vec4 exclusion(in vec4 src, in vec4 dst){
+  return exclusion(src, dst, 0);
+}
+vec3 exclusion(in vec3 src, in vec3 dst){
   return exclusion(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 exclusion3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 exclusion(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return exclusion(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10581,14 +10634,18 @@ vec3 exclusion3(in float sr, in float sg, in float sb, in float dr, in float dg,
 #lib createBlendColor;
 #lib blendUtils;
 vec4 hue(in vec4 src, in vec4 dst, in int type){
-  // 乗せる方の色合いを優先し、地の方の明るさとかは保持する。
+  // 乗せる方の色相「だけ」採用し、地の方は彩度と明度を保つ。
+  // そのためモノクロに乗せても明るくならない。彩度が低いので。
   vec3 blend_color = b_setLum(b_setSat(src.rgb, b_sat(dst.rgb)), b_lum(dst.rgb));
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 hue3(in vec3 src, in vec3 dst){
+vec4 hue(in vec4 src, in vec4 dst){
+  return hue(src, dst, 0);
+}
+vec3 hue(in vec3 src, in vec3 dst){
   return hue(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 hue3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 hue(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return hue(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10596,14 +10653,18 @@ vec3 hue3(in float sr, in float sg, in float sb, in float dr, in float dg, in fl
 #lib createBlendColor;
 #lib blendUtils;
 vec4 saturation(in vec4 src, in vec4 dst, in int type){
-  // 乗せる方の明るさを優先し、地の方の色合いとかは保持する。
+  // 乗せる方の彩度を採用し、色相と明度は保つ。
+  // 色合いと明るさだけ保持して、色の鮮やかさだけいじる感じ。0にするとモノクロ。
   vec3 blend_color = b_setLum(b_setSat(dst.rgb, b_sat(src.rgb)), b_lum(dst.rgb));
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 saturation3(in vec3 src, in vec3 dst){
+vec4 saturation(in vec4 src, in vec4 dst){
+  return saturation(src, dst, 0);
+}
+vec3 saturation(in vec3 src, in vec3 dst){
   return saturation(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 saturation3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 saturation(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return saturation(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10611,14 +10672,18 @@ vec3 saturation3(in float sr, in float sg, in float sb, in float dr, in float dg
 #lib createBlendColor;
 #lib blendUtils;
 vec4 tone(in vec4 src, in vec4 dst, in int type){
-  // 乗せる方の色合いと明るさを優先
+  // 乗せる方の色相と彩度を採用し、明度は保つ。
+  // hueと違い彩度も採用するため、モノクロを着色できる。
   vec3 blend_color = b_setLum(src.rgb, b_lum(dst.rgb));
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 tone3(in vec3 src, in vec3 dst){
+vec4 tone(in vec4 src, in vec4 dst){
+  return tone(src, dst, 0);
+}
+vec3 tone(in vec3 src, in vec3 dst){
   return tone(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 tone3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 tone(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return tone(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `,
@@ -10626,14 +10691,17 @@ vec3 tone3(in float sr, in float sg, in float sb, in float dr, in float dg, in f
 #lib createBlendColor;
 #lib blendUtils;
 vec4 luminosity(in vec4 src, in vec4 dst, in int type){
-  // 地の方の色合いと明るさを優先
+  // 乗せる方の明度だけ採用する。色相と彩度は保つ。
   vec3 blend_color = b_setLum(dst.rgb, b_lum(src.rgb));
   return createBlendColor(blend_color, src, dst, type);
 }
-vec3 luminosity3(in vec3 src, in vec3 dst){
+vec4 luminosity(in vec4 src, in vec4 dst){
+  return luminosity(src, dst, 0);
+}
+vec3 luminosity(in vec3 src, in vec3 dst){
   return luminosity(vec4(src, 1.0), vec4(dst, 1.0), 0).rgb;
 }
-vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
+vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg, in float db){
   return luminosity(vec4(sr, sg, sb, 1.0), vec4(dr, dg, db, 1.0), 0).rgb;
 }
 `
@@ -12203,7 +12271,8 @@ vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg
         this.texture = gl.createTexture();
         this.target = glEnum(target);
         // この辺はもうこの時点でgl定数にするのもありかもしれない
-        const {format, internalFormat, type} = TextureWrapper.formats[formatType];
+        const {internalFormat, format, type} = TextureWrapper.formats[formatType];
+
         this.internalFormat = glEnum(internalFormat);
         this.format = glEnum(format);
         this.type = glEnum(type);
@@ -12289,6 +12358,10 @@ vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg
       r16i:{internalFormat:'r16i', format:'red_integer', type:'short'},
       r32ui:{internalFormat:'r32ui', format:'red_integer', type:'unsigned_int'},
       r32i:{internalFormat:'r32i', format:'red_integer', type:'int'},
+      rg32ui:{internalFormat:'rg32ui', format:'rg_integer', type:'unsigned_int'},
+      rg32i:{internalFormat:'rg32i', format:'rg_integer', type:'int'},
+      rgb32ui:{internalFormat:'rgb32ui', format:'rgb_integer', type:'unsigned_int'},
+      rgb32i:{internalFormat:'rgb32i', format:'rgb_integer', type:'int'},
       depth16:{internalFormat:'depth_component16', format:'depth_component', type:'unsigned_short'},
       depth24:{internalFormat:'depth_component24', format:'depth_component', type:'unsigned_int'},
       depth32: {internalFormat:'depth_component32f', format:'depth_component', type:'float'},
@@ -12680,6 +12753,9 @@ vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg
         // 戻り値がpixelsなので2回目以降はこれをそのまま使うことになる。
         // 最初から用意してあるのであれば戻り値は要らず、その都度書き換えられるだけである。数や配列の場合はデータの再利用はできない。
         const {gl} = this;
+        // format一覧。
+        // alpha, rgb, rgba,
+        // red, rg, red_integer, rg_integer, rgb_integer, rgba_integer.
         const {format = 'rgba', type = 'unsigned_byte'} = formats;
 
         if(typeof(pixels) === 'number'){
@@ -16547,6 +16623,161 @@ vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg
       return result;
     }
 
+    // MCS, scribbleFillのためのユーティリティ一覧
+
+    function _getCenterOfContour(contour = []){
+      if(contour.length === 0){
+        return Vecta.create(0,0);
+      }
+      const L = contour.length;
+      const xs = contour.map(v=>v.x);
+      const ys = contour.map(v=>v.y);
+      const xSum = xs.reduce((x0,x1)=>x0+x1);
+      const ySum = ys.reduce((y0,y1)=>y0+y1);
+      return Vecta.create(xSum/L, ySum/L);
+    }
+
+    function _getCenterOfContours(contours = []){
+      if(contours.length === 0){
+        return Vecta.create(0,0);
+      }
+      const L = contours.length;
+      const centers = contours.map((contour) => _getCenterOfContour(contour));
+      const centerSum = centers.reduce((c0,c1) => c0.add(c1, true));
+      centerSum.div(L);
+      return centerSum;
+    }
+
+    function _getBoundingCircleOfContour(contour = []){
+      if(contour.length === 0){
+        return {r:0, c:Vecta.create(0,0)};
+      }
+      const c = _getCenterOfContour(contour);
+      const rs = contour.map((v) => v.dist(c));
+      const rMax = Math.max(...rs);
+      return {r:rMax, c:c};
+    }
+
+    function _getBoundingCircleOfContours(contours = []){
+      if(contours.length === 0){
+        return {r:0, c:Vecta.create(0,0)};
+      }
+      const c = _getCenterOfContours(contours);
+      const vectors = contours.flat();
+      const rs = vectors.map(v => v.dist(c));
+      const rMax = Math.max(...rs);
+      return {r:rMax, c:c};
+    }
+
+    // 列挙版。まあ分けるのではなくまとめた方がいいだろうね。
+    function _getCrossPoint(a, b, c, d, threshold = Number.EPSILON){
+      const calcDet = (_a, _b, _c, _d) => {
+        return (_a.x - _b.x)*(_c.y - _d.y) - (_a.y - _b.y)*(_c.x - _d.x);
+      }
+      const divider = calcDet(a,b,c,d);
+      const ratioA = calcDet(a,c,c,d)/divider;
+      const ratioC = calcDet(a,c,a,b)/divider;
+      const intersectionA = a.lerp(b, ratioA, true);
+      const intersectionC = c.lerp(d, ratioC, true);
+      // いいよ別に
+      // 平行な場合だけ弾いて
+      // 平行でないなら
+      // 用途の都合上、負だとまずい場合に弾く形でいいかと思います。
+
+      // dividerが0になるのはa-bとc-dが平行の場合。この場合算出不可能となる。
+      if(Math.abs(divider) < threshold){ return {flag:'invalid'}; }
+
+      // pには交差点を入れる
+      const flag = (ratioA < 0 || ratioC < 0 ? 'disjoint' : 'cross');
+      return {
+        flag:flag, intersections:[
+          {type:"insert_ab", p:intersectionA, ratio:ratioA},
+          {type:"insert_cd", p:intersectionC, ratio:ratioC}
+        ]
+      }
+    }
+
+    function _getIntersectionVectors(contours = [], angle = -Math.PI*0.25, gap = 6){
+      if(contours.length === 0){
+        return [];
+      }
+      // step0: bdCircleを取る
+      // step1: angle+90°の逆方向radius*2に起点を取る(p)
+      // step2: 法線単位ベクトルを取る(n)
+      // step3: 直交するベクトルも取る(u)
+      // step4: index列を作る
+      // step5: それを元に端点列を作る
+      // step6: 交点を取得して整数単位でぶち込む
+      // step7: ratioでsortする
+      // step8: 出力
+      const boundingCircle = _getBoundingCircleOfContours(contours);
+
+      const {r, c} = boundingCircle;
+      const u = Vecta.create(Math.cos(angle), Math.sin(angle));
+      const n = Vecta.create(Math.cos(angle+Math.PI*0.5), Math.sin(angle+Math.PI*0.5));
+      const p = Vecta.create(c.x - n.x * r * 2, c.y - n.y * r * 2);
+      const indexedContours = [];
+      let minIndex = Infinity;
+      let maxIndex = -Infinity;
+      for(const contour of contours){
+        const result = [];
+        for(let i=0; i<contour.length; i++){
+          const v = contour[i];
+          const index = Math.floor(v.copy().sub(p).dot(n)/gap);
+          result.push({v, index});
+          minIndex = Math.min(minIndex, index);
+          maxIndex = Math.max(maxIndex, index);
+        }
+        indexedContours.push(result);
+      }
+      minIndex--;
+      maxIndex++;
+
+      const intersections = [];
+      for(let k=minIndex; k<=maxIndex; k++){ intersections[k] = []; }
+      const lineEdges = [];
+      for(let k=minIndex; k<=maxIndex; k++){
+        const q = n.copy().mult(gap*k).add(p);
+        const from = q.copy().add(u.x*r*2, u.y*r*2);
+        const to = q.copy().add(-u.x*r*2, -u.y*r*2);
+        lineEdges[k] = {from, to};
+      }
+
+     const registIntersections = (a, b, m, n) => {
+       // m<n前提
+        if(m===n){ return; }
+        for(let k=m+1; k<=n; k++){
+          const {from, to} = lineEdges[k];
+          const res = _getCrossPoint(from, to, a, b);
+          if(res.flag === 'invalid'){ continue; }
+          const targetInfo = res.intersections[0];
+          intersections[k].push({p:targetInfo.p, ratio:targetInfo.ratio});
+        }
+      }
+      for(const indexedContour of indexedContours){
+        for(let i=0; i<indexedContour.length; i++){
+          const prev = indexedContour[i];
+          const next = indexedContour[(i+1)%indexedContour.length];
+          if(prev.index === next.index)continue;
+          if(prev.index < next.index){
+            registIntersections(prev.v, next.v, prev.index, next.index);
+          }else{
+            registIntersections(next.v, prev.v, next.index, prev.index);
+          }
+        }
+      }
+      for(let k=minIndex; k<=maxIndex; k++){
+        intersections[k].sort((data0, data1) => data0.ratio - data1.ratio);
+      }
+      const result = [];
+      for(let k=minIndex; k<=maxIndex; k++){
+        if(intersections[k].length > 0){
+          result.push(intersections[k].map(data => data.p));
+        }
+      }
+      return result;
+    }
+
     // Measurable Contours.
     // addで追加してinitで初期化してdisplayで描画
     // displayParallelで並行描画
@@ -16823,6 +17054,19 @@ vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg
         // svgの場合はcontoursなのでsetですね。
         const contours = MCS.svg(s, options);
         this.set(contours);
+        return this;
+      }
+      spline(data = [], options = {}){
+        this.add(MCS.spline(data, options));
+        return this;
+      }
+      scribbleLine(data = [], options = {}){
+        this.add(MCS.scribbleLine(data, options));
+        return this;
+      }
+      scribbleFill(contours = [], options = {}){
+        const result = MCS.scribbleFill(contours, options);
+        for(let i=0; i<result.length; i++){ this.add(result[i]); }
         return this;
       }
       static create(){
@@ -17234,6 +17478,151 @@ vec3 luminosity3(in float sr, in float sg, in float sb, in float dr, in float dg
         }
         // 最後です。
         result.push(contour.slice());
+        return result;
+      }
+      static spline(coords = [], options = {}){
+        const {detail = 20, closed = false, factor = 0.5} = options;
+      	// step1: non-closedの場合は頭とおしりを重複させて+2
+      	// closedの場合はおしりに頭を付けてから頭とおしりをループさせるので+3
+      	// step2: 距離の0.5乗をすべて算出して累積和を作る。
+      	// step3: 1～N-2の範囲で区分ごとに点を作っていく
+      	// 1-2, 2-3, ..., N-3-N-2ですね。つまりN-3個。
+      	// なおラストの点はそのまま入れるので重複を防ぐために0～detail-1のように取り、最後にN-2を一つ足して完成させる。
+      	// この「N-2」はnon-closedでは末尾、closedでは追加した先頭である。
+      	// 処理の内容は上記の_splineである。ここに4つずつぶち込んで然るべく計算する。
+      	// non-closedの場合N=L+2ですから、N-3=L-1で辺の個数はL-1
+      	// closedの場合N=L+3ですから、N-3=Lで辺の個数はLで点の数Lと一致する。
+
+        // coordsはVecta配列でもOKにしよう。座標列挙でもいいけどどっちもOKにしよう。
+        const data = (typeof coords[0] === 'number' ? this.convertToVectors(coords) : coords);
+
+      	const ps = data.slice();
+      	if(closed){
+      		ps.unshift(data[data.length-1]);
+      		ps.push(data[0], data[1]);
+      	}else{
+      		ps.unshift(data[0]);
+      		ps.push(data[data.length-1]);
+      	}
+      	const ds = []
+      	for(let i=0; i<ps.length-1; i++){
+      		ds.push(ps[i].dist(ps[i+1]));
+      	}
+         const ts = [0];
+      	for(let i=0; i<ps.length-1; i++){
+      		// ここでts[i+1] = ts[i] + 1; とするとp5と全く同じ曲線になる。
+      		// 要するにts[i]=iで、つまりiをそのまま採用するというわけですね。
+      		ts[i+1] = ts[i] + Math.pow(ds[i], factor);
+      	}
+      	const N = ps.length;
+      	const result = [];
+
+         const vMap = (v, w, t, t0, t1) => {
+      		const r = (t0<t1 ? (t-t0)/(t1-t0) : 0);
+      		return v.lerp(w, r, true);
+      	}
+
+      	for(let i=1; i<N-2; i++){
+      		for(let k=0; k<detail; k++){
+      			const t = (1-k/detail)*ts[i] + (k/detail)*ts[i+1];
+      			const as = [];
+      			for(let h=0; h<3; h++){
+      	        as[h] = vMap(ps[i+h-1], ps[i+h], t, ts[i+h-1], ts[i+h]);
+               }
+      			const bs = [];
+      			for(let h=0; h<2; h++){
+      				bs[h] = vMap(as[h], as[h+1], t, ts[i+h-1], ts[i+h+1]);
+      			}
+      			const c = vMap(bs[0], bs[1], t, ts[i], ts[i+1]);
+      			result.push(c);
+      		}
+      	}
+      	if(!closed){
+      		result.push(data[data.length-1]);
+      	}else{
+          result.push(data[0]);
+        }
+      	return result;
+      }
+      static scribbleLine(coords = [], options = {}){
+        // たとえば[40,40,200,200]みたいに指定する。
+        // roughFactor: 雑さ
+        // unitLength: 間隔
+        // double: 2本引く
+        const {unitLength = 50, roughFactor = 0.3, double = true} = options;
+
+        // coordsはVecta配列でもOKにしよう。座標列挙でもいいけどどっちもOKにしよう。
+        const data = (typeof coords[0] === 'number' ? this.convertToVectors(coords) : coords);
+
+        if(data.length < 2){ return data; }
+      	const from = data[0];
+      	const to = data[1];
+      	const properData = [from];
+      	const L = to.dist(from);
+      	const partition = Math.max(1, Math.floor(L/unitLength)) + 1;
+      	const ratio = 1/partition;
+      	const rough = ratio * roughFactor;
+      	const roughHalf = rough*0.5;
+
+      	for(let r=ratio; r<1; r+=ratio){
+      		// はみ出さないようにsinのファクターを掛ける
+      		properData.push(from.lerp(to, r + rough*(Math.random()*2-1)*(Math.sin(Math.PI*r)), true));
+      	}
+
+        const randomCircle = (c, r) => {
+        	const radius = Math.sqrt(Math.random()*Math.sqrt(r*r));
+        	const angle = Math.PI*2*Math.random();
+        	return Vecta.create(c.x + radius * Math.cos(angle), c.y + radius * Math.sin(angle));
+        }
+
+      	properData.push(to);
+      	const result = [];
+      	const resultHalf = [];
+      	for(let i=0; i<properData.length; i++){
+      		const p = properData[i];
+      		result.push(randomCircle(p, rough*L));
+      		resultHalf.push(randomCircle(p, roughHalf*L));
+      	}
+      	if(double){
+          // resultHalfの向きを逆にする
+          resultHalf.reverse();
+         	return [
+      		  ...this.spline(result, options),
+      		  ...this.spline(resultHalf, options)
+      	  ];
+      	}
+      	return this.spline(result, options);
+      }
+      static scribbleFill(contours = [], options = {}){
+        // contoursはVectaの配列の配列前提とする。
+        // angle = 0, gap = 6, unitLength = 50, roughFactor = 0.3, double = true.
+        const {
+          angle = 0, gap = 6,
+          unitLength = 50, roughFactor = 0.3, double = true,
+          detail = 5
+        } = options;
+        // Vecta配列の配列の他、2次元であることを前提として、列挙でもOKとした。
+        const properContours = [];
+        for(let i=0; i<contours.length; i++){
+          const contour = contours[i];
+          if(typeof contour[0] === 'number'){
+            const properContour = [];
+            for(let k=0; k<contour.length; k+=2){
+              properContour.push(Vecta.create(contour[k], contour[k+1]));
+            }
+            properContours.push(properContour);
+          }else if(contour[0] instanceof Vecta){
+            properContours.push(contour);
+          }
+        }
+        const linesArray = _getIntersectionVectors(properContours, angle, gap);
+        const result = [];
+        for(let i=0; i < linesArray.length; i++){
+          const lines = linesArray[i];
+          for(let k=0; k<lines.length; k+=2){
+		        result.push(this.scribbleLine([lines[k], lines[k+1]], {unitLength, roughFactor, double, detail}));
+	        }
+        }
         return result;
       }
       static create(){
@@ -18846,6 +19235,105 @@ uv = 0.5 + 0.5 * uv;
 `
     };
 
+    // フィルター処理用
+    // alignmentはleftDown. texture -> texture前提なので。
+    // 本来の使い道ではないけど、leftDown固定なので、float texture swapもこれでいける。その場合サイズも固定だし。
+    // width,heightを決めるとfsでiuv,idx,idyが与えられ、texelFetchで自由に隣接を取れる。同じサイズの場合はこれでいいだろう。
+    // 4x4->2x2->1x1などのcompressionの場合は可変サイズの方がいいと思う。その場合はidxとidyを借用しつつuniformでiuvを再定義する。
+    class FilterShader extends ShaderPrototype{
+      constructor(options = {}){
+        super(options);
+        // こうしよう。
+        const {width = 1, height = 1} = options;
+        this.width = width;
+        this.height = height;
+
+        // 2Dでしか使わないのでdepthは0固定でいいと思うが、まあいいか。いじらないけどね。
+        this.initialDescriptors.vs.output = `gl_Position = vec4(position, depth, 1.0);`;
+        this.initDescriptors();
+      }
+      createShader(){
+        // PlaneShaderに似ているが、leftDown固定である。まあもちろんいじるのは自由だが。
+        // というのもtexture -> textureが前提のため、ビューポートの関係で同じピクセル同士で移り合うようにしたいため。
+        // もちろんcompressionでもいい。そこは自由。
+        // widthとheightを作る際にshaderOptionで指定すると
+        // iuvがfsで使える
+        // texelFetchでidxとidyで隣接を取れる
+        // width,heightを決めずにw,hを自由に取ってuvに掛けてivec2しても可。
+        // 出力はvec4のcolorだが、いじる場合もある。
+
+        const decl = this.createPreDeclaration();
+        const {vs:v, fs:f} = this.descriptors;
+        this.vs =`
+#version 300 es
+${decl.vs.precision}
+
+const vec2[4] pos = vec2[](
+  vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0)
+);
+out vec2 vUv;
+
+${v.declaration}
+
+${decl.vs.attribute}
+${decl.vs.uniform}
+${decl.vs.varying}
+
+${v.global}
+
+void main(){
+  vec2 uv = pos[gl_VertexID];
+
+  vec2 position = uv; // これもおそらくいじる機会は無い。
+  float depth = 0.0; // depthをいじる機会は多分無い
+
+  // leftDown.
+  uv = 0.5 + 0.5*uv;
+
+  ${v.main.replaceAll(/\n/g, "\n  ")}
+
+  vUv = uv;
+  ${v.post.replaceAll(/\n/g, "\n  ")}
+  ${v.output.replaceAll(/\n/g, "\n  ")}
+}
+`;
+        this.fs =`
+#version 300 es
+${decl.fs.precision}
+
+${f.declaration}
+
+in vec2 vUv;
+const vec2 cSize = vec2(float(${this.width}), float(${this.height}));
+
+${decl.fs.uniform}
+${decl.fs.varying}
+
+// 独自にiuvを作りたい場合用にvec2のuSizeを用意する。
+// iuvはivec2(uv * uSize)で簡単に作れる。
+uniform vec2 uSize;
+
+${f.global}
+
+${f.outlet}
+
+void main(){
+  vec2 uv = vUv;
+  ivec2 iuv = ivec2(uv * cSize);
+  ivec2 idx = ivec2(1, 0);
+  ivec2 idy = ivec2(0, 1);
+
+  vec4 color = vec4(1.0);
+
+  ${f.main.replaceAll(/\n/g, "\n  ")}
+
+  ${f.post.replaceAll(/\n/g, "\n  ")}
+  ${f.output.replaceAll(/\n/g, "\n  ")}
+}
+`;
+      }
+    }
+
     class PointShader extends ShaderPrototype{
       constructor(options = {}){
         super(options);
@@ -19409,6 +19897,22 @@ void main(){
         }else{
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
         }
+      }
+      static create(){
+        return new this(...arguments);
+      }
+    }
+
+    class RenderFilter extends RenderSystem{
+      constructor(gl){
+        super(gl);
+        this.shaderFactory = (options) => { return new FilterShader(options); };
+        this.addShader();
+      }
+      render(){
+        // triangle_stripで板ポリ芸。特にオプションは要らないだろ。
+        const gl = this.gl;
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       static create(){
         return new this(...arguments);
@@ -21062,6 +21566,508 @@ void main(){
       }
     }
 
+    // Context2D関連
+    class Path2DWrapper{
+      constructor(ctx, commandString = ""){
+        this.ctx = ctx;
+        this.path = new Path2D();
+        this.originVector = null;
+        this.currentVector = null;
+        if(commandString.length > 0){
+          this.draw(commandString);
+        }
+      }
+      get origin(){
+        return this.originVector;
+      }
+      set origin(data){
+        if(this.originVector === null){ this.originVector = Vecta.create(); }
+        this.originVector.set(data);
+      }
+      get current(){
+        return this.currentVector;
+      }
+      set current(data){
+        if(this.currentVector === null){ this.currentVector = Vecta.create(); }
+        this.currentVector.set(data);
+      }
+      moveTo(x, y){
+        this.path.moveTo(...arguments);
+        this.origin = [x, y];
+        this.current = [x, y];
+        return this;
+      }
+      lineTo(x, y){
+        this.path.lineTo(...arguments);
+        this.current = [x, y];
+        return this;
+      }
+      arcTo(x1, y1, x2, y2, radius){
+        this.path.arcTo(...arguments);
+        // 本家のarcToは制御点まで行かないのでlineToを付け加える
+        this.path.lineTo(x2, y2);
+        this.current = [x2, y2];
+        return this;
+      }
+      quadraticCurveTo(cpx, cpy, x, y){
+        this.path.quadraticCurveTo(...arguments);
+        this.current = [x, y];
+        return this;
+      }
+      bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y){
+        this.path.bezierCurveTo(...arguments);
+        this.current = [x, y];
+        return this;
+      }
+      verticalTo(y){
+        this.path.lineTo(this.current.x, y);
+        this.current.y = y;
+        return this;
+      }
+      horizontalTo(x){
+        this.path.lineTo(x, this.current.y);
+        this.current.x = x;
+        return this;
+      }
+      closePath(){
+        if(this.origin === null || this.current === null){ return this; }
+        this.path.closePath();
+        this.current = this.origin;
+        return this;
+      }
+      rect(x, y, width, height){
+        this.path.rect(...arguments);
+        this.origin = [x, y];
+        this.current = [x, y];
+        return this;
+      }
+      roundRect(x, y, width, height, radius){
+        this.path.roundRect(...arguments);
+        const originX = x + (Array.isArray(radius) ? radius[0] : radius);
+        this.origin = [originX, y];
+        this.current = [originX, y];
+        return this;
+      }
+      ellipse(x, y, radiusX, radiusY, rotation = 0, startAngle = 0, endAngle = Math.PI*2, options = {}){
+        const args = [x, y, radiusX, radiusY, rotation, startAngle, endAngle];
+        const edges = Path2DWrapper.getEllipseEdges(...args);
+        const {counterclockwise = false, init = true} = options;
+        args.push(counterclockwise);
+        if(this.origin === null || init){
+          this.moveTo(edges[0].x, edges[0].y);
+        }
+        this.path.ellipse(...args);
+        this.current = edges[1];
+        return this;
+      }
+      arc(x, y, radius, startAngle = 0, endAngle = Math.PI*2, options = {}){
+        const args = [x, y, radius, startAngle, endAngle];
+        const edges = Path2DWrapper.getArcEdges(...arguments);
+        const {counterclockwise = false, init = true} = options;
+        args.push(counterclockwise);
+        if(this.origin === null || init){
+          this.moveTo(edges[0].x, edges[0].y);
+        }
+        this.path.arc(...args);
+        this.current = edges[1];
+        return this;
+      }
+      draw(commandString = ``){
+        const commands = Path2DWrapper.parseCommands(commandString);
+        Path2DWrapper.executeCommands(this, commands);
+        return this;
+      }
+      fill(rule = 'evenodd'){
+        this.ctx.fill(this.path, rule);
+        return this;
+      }
+      stroke(){
+        this.ctx.stroke(this.path);
+        return this;
+      }
+      static getEllipseEdges(x, y, radiusX, radiusY, rotation = 0, startAngle = 0, endAngle = Math.PI*2){
+        const u = Vecta.create(radiusX*Math.cos(startAngle), radiusY*Math.sin(startAngle)).rotate(rotation).add(x, y);
+        const v = Vecta.create(radiusX*Math.cos(endAngle), radiusY*Math.sin(endAngle)).rotate(rotation).add(x, y);
+        return [u, v];
+      }
+      static getArcEdges(x, y, radius, startAngle = 0, endAngle = Math.PI*2){
+        const u = Vecta.create(radius*Math.cos(startAngle), radius*Math.sin(startAngle)).add(x, y);
+        const v = Vecta.create(radius*Math.cos(endAngle), radius*Math.sin(endAngle)).add(x, y);
+        return [u, v];
+      }
+      static parseCommands(commandString = ``){
+        const cmdData = commandString.replaceAll(`\t`, ' ').replaceAll('\n', ' ').split(" ").map(s => s.trim()).filter(s => s.length > 0);
+        const commandCount = {
+          M:2, L:2, Q:4, C:6, A:5, Z:0, V:1, H:1
+        }
+        const commands = [];
+        for(let i=0; i<cmdData.length; i++){
+          const command = cmdData[i].match(/[A-Z]{1}/);
+          if(command !== null){
+            const count = commandCount[command];
+            const params = cmdData.slice(i+1, i+1+count).map(n => Number(n));
+            if(params.some((n) => isNaN(n))){ console.error(`Path2DWrapper.parseCommands: None Error!!`); }
+            commands.push({cmd:command[0], params});
+          }
+          // 別にiを増やす必要は無い。勝手にスルーされる。
+        }
+        return commands;
+      }
+      static executeCommands(target, commands = []){
+        for(let i=0; i<commands.length; i++){
+          const {cmd, params} = commands[i];
+          switch(cmd){
+            case 'M':
+              target.moveTo(...params); break;
+            case 'L':
+              target.lineTo(...params); break;
+            case 'Q':
+              target.quadraticCurveTo(...params); break;
+            case 'C':
+              target.bezierCurveTo(...params); break;
+            case 'A':
+              target.arcTo(...params); break;
+            case 'Z':
+              target.closePath(); break;
+            case 'V':
+              target.verticalTo(...params); break;
+            case 'H':
+              target.horizontalTo(...params); break;
+          }
+        }
+      }
+    }
+
+    class Context2DWrapper{
+      constructor(ctx){
+        this.ctx = ctx;
+        this.paths = {};
+        this.currentPath = null;
+        this.originVector = null;
+        this.currentVector = null;
+      }
+      get origin(){
+        return this.originVector;
+      }
+      set origin(data){
+        if(this.originVector === null){ this.originVector = Vecta.create(); }
+        this.originVector.set(data);
+      }
+      get current(){
+        return this.currentVector;
+      }
+      set current(data){
+        if(this.currentVector === null){ this.currentVector = Vecta.create(); }
+        this.currentVector.set(data);
+      }
+      get targetContext(){
+        if(this.currentPath === null){ return this.ctx; }
+        return this.currentPath;
+      }
+      setPath(name = 'path'){
+        if(name === null){
+          this.currentPath = null;
+          return this;
+        }
+        if(this.paths[name] === undefined){
+          this.paths[name] = new Path2DWrapper(this.ctx);
+        }
+        this.currentPath = this.paths[name];
+        return this;
+      }
+      getPath(name = 'path'){
+        return this.paths[name];
+      }
+      removePath(name = 'path'){
+        delete this.paths[name];
+        return this;
+      }
+      applyColor(target = 'fill', description = 'white'){
+        switch(target){
+          case 'fill': this.ctx.fillStyle = description; break;
+          case 'stroke': this.ctx.strokeStyle = description; break;
+        }
+        return this;
+      }
+      fillColor(description = 'white'){
+        return this.applyColor('fill', description);
+      }
+      strokeColor(description = 'white'){
+        return this.applyColor('stroke', description);
+      }
+      colorMix(target = 'fill', method = 'srgb', colors = [], percentages = []){
+        const properColors = (colors.length >= 2 ? colors.slice(0, 2) : ['black', 'white']);
+        const properPercentages = (percentages.length >= 2 ? percentages.slice(0, 2) : [50, 50]);
+        const description = `color-mix(in ${method}, ${properColors[0]} ${properPercentages[0]}%, ${properColors[1]} ${properPercentages[1]}%)`;
+        return this.applyColor(target, description);
+      }
+      rgba(target = 'fill', r = 1, g = 1, b = 1, alpha = 1){
+        const description = `rgba(${255*r} ${255*g} ${255*b} / ${alpha})`;
+        return this.applyColor(target, description);
+      }
+      hsla(target = 'fill', h = 1, s = 1, l = 0.5, alpha = 1){
+        const description = `hsla(${360*h} ${100*s}% ${100*l}% / ${alpha})`;
+        return this.applyColor(target, description);
+      }
+      font(description = `italic 24px sans-serif`){
+        this.ctx.font = description;
+        return this;
+      }
+      setLineProperty(params = {}){
+        for(const [key, value] of Object.entries(params)){
+          switch(key){
+            case 'width': this.ctx.lineWidth = value; break;
+            case 'cap': this.ctx.lineCap = value; break;
+            case 'join': this.ctx.lineJoin = value; break;
+            case 'dash': this.ctx.setLineDash(value); break;
+            case 'dashOffset': this.ctx.lineDashOffset = value; break;
+          }
+        }
+        return this;
+      }
+      fillRect(){
+        this.ctx.fillRect(...arguments);
+        return this;
+      }
+      strokeRect(){
+        this.ctx.strokeRect(...arguments);
+        return this;
+      }
+      beginPath(){
+        this.ctx.beginPath();
+        return this;
+      }
+      moveTo(x, y){
+        this.targetContext.moveTo(...arguments);
+        if(this.currentPath !== null){ return this; }
+        this.origin = [x, y];
+        this.current = [x, y];
+        return this;
+      }
+      lineTo(x, y){
+        this.targetContext.lineTo(...arguments);
+        if(this.currentPath !== null){ return this; }
+        this.current = [x, y];
+        return this;
+      }
+      arcTo(x1, y1, x2, y2, radius){
+        this.targetContext.arcTo(...arguments);
+        if(this.currentPath !== null){ return this; }
+        // 本家のarcToは制御点まで行かないのでlineToを付け加える
+        this.lineTo(x2, y2);
+        this.current = [x2, y2];
+        return this;
+      }
+      quadraticCurveTo(cpx, cpy, x, y){
+        this.targetContext.quadraticCurveTo(...arguments);
+        if(this.currentPath !== null){ return this; }
+        this.current = [x, y];
+        return this;
+      }
+      bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x, y){
+        this.targetContext.bezierCurveTo(...arguments);
+        if(this.currentPath !== null){ return this; }
+        this.current = [x, y];
+        return this;
+      }
+      verticalTo(y){
+        if(this.currentPath !== null){
+          this.currentPath.verticalTo(y);
+          return this;
+        }
+        this.ctx.lineTo(this.current.x, y);
+        this.current.y = y;
+        return this;
+      }
+      horizontalTo(x){
+        if(this.currentPath !== null){
+          this.currentPath.horizontalTo(x);
+          return this;
+        }
+        this.ctx.lineTo(x, this.current.y);
+        this.current.x = x;
+        return this;
+      }
+      closePath(){
+        if(this.origin === null || this.current === null){ return this; }
+        this.targetContext.closePath();
+        if(this.currentPath !== null){ return this; }
+        this.current = this.origin;
+        return this;
+      }
+      rect(x, y, width, height){
+        this.targetContext.rect(...arguments);
+        if(this.currentPath !== null){ return this; }
+        this.origin = [x, y];
+        this.current = [x, y];
+        return this;
+      }
+      roundRect(x, y, width, height, radius){
+        this.targetContext.roundRect(...arguments);
+        if(this.currentPath !== null){ return this; }
+        const originX = x + (Array.isArray(radius) ? radius[0] : radius);
+        this.origin = [originX, y];
+        this.current = [originX, y];
+        return this;
+      }
+      ellipse(x, y, radiusX, radiusY, rotation = 0, startAngle = 0, endAngle = Math.PI*2, options = {}){
+        if(this.currentPath !== null){
+          this.currentPath.ellipse(...arguments);
+          return this;
+        }
+        const args = [x, y, radiusX, radiusY, rotation, startAngle, endAngle];
+        const edges = Path2DWrapper.getEllipseEdges(...args);
+        const {counterclockwise = false, init = true} = options;
+        args.push(counterclockwise);
+        if(this.origin === null || init){
+          this.moveTo(edges[0].x, edges[0].y);
+        }
+        this.ctx.ellipse(...args);
+        this.current = edges[1];
+        return this;
+      }
+      arc(x, y, radius, startAngle = 0, endAngle = Math.PI*2, options = {}){
+        if(this.currentPath !== null){
+          this.currentPath.arc(...arguments);
+          return this;
+        }
+        const args = [x, y, radius, startAngle, endAngle];
+        const edges = Path2DWrapper.getArcEdges(...arguments);
+        const {counterclockwise = false, init = true} = options;
+        args.push(counterclockwise);
+        if(this.origin === null || init){
+          this.moveTo(edges[0].x, edges[0].y);
+        }
+        this.ctx.arc(...args);
+        this.current = edges[1];
+        return this;
+      }
+      draw(commandString = ``){
+        if(this.currentPath !== null){
+          this.currentPath.draw(commandString);
+          return this;
+        }
+        const commands = Path2DWrapper.parseCommands(commandString);
+        Path2DWrapper.executeCommands(this, commands);
+        return this;
+      }
+      fill(rule = 'evenodd'){
+        if(this.currentPath !== null){
+          this.currentPath.fill(rule);
+          return this;
+        }
+        this.ctx.fill(rule);
+        return this;
+      }
+      stroke(){
+        if(this.currentPath !== null){
+          this.currentPath.stroke();
+          return this;
+        }
+        this.ctx.stroke();
+        return this;
+      }
+      fillPath(path = null, rule = 'evenodd'){
+        // パスダイレクト用
+        if(path === null){
+          this.ctx.fill(rule);
+        }else{
+          this.paths[path].fill(rule);
+        }
+        return this;
+      }
+      strokePath(path = null){
+        // パスダイレクト用
+        if(path === null){
+          this.ctx.stroke();
+        }else{
+          this.paths[path].stroke();
+        }
+        return this;
+      }
+      fillText(txt, x, y, alignX = 'center', alignY = 'center'){
+        const ta = getTextAlign(this.ctx, txt, x, y, alignX, alignY);
+        this.ctx.fillText(txt, ta.x, ta.y);
+        return this;
+      }
+      strokeText(txt, x, y, alignX = 'center', alignY = 'center'){
+        const ta = getTextAlign(this.ctx, txt, x, y, alignX, alignY);
+        this.ctx.strokeText(txt, ta.x, ta.y);
+        return this;
+      }
+      createLinearGradient(x0 = 0, y0 = 0, x1 = 1, y1 = 1, stops = [], colors = []){
+        const gd = this.ctx.createLinearGradient(x0, y0, x1, y1);
+        for(let i=0; i<Math.min(stops.length, colors.length); i++){
+          gd.addColorStop(stops[i], colors[i]);
+        }
+        return gd;
+      }
+      lg(){
+        // エイリアス
+        return this.createLinearGradient(...arguments);
+      }
+      createRadialGradient(x0 = 0, y0 = 0, r0 = 0, x1 = 1, y1 = 1, r1 = 1, stops = [], colors = []){
+        const gd = this.ctx.createRadialGradient(x0, y0, r0, x1, y1, r1);
+        for(let i=0; i<Math.min(stops.length, colors.length); i++){
+          gd.addColorStop(stops[i], colors[i]);
+        }
+        return gd;
+      }
+      rg(){
+        // エイリアス
+        return this.createRadialGradient(...arguments);
+      }
+      setTransform(){
+        this.ctx.setTransform(...arguments);
+        return this;
+      }
+      init(){
+        this.ctx.resetTransform();
+        return this;
+      }
+      scale(x, y){
+        if(arguments.length === 1){
+          return this.scale(x, x);
+        }
+        this.ctx.scale(x, y);
+        return this;
+      }
+      rotate(angle){
+        this.ctx.rotate(angle);
+        return this;
+      }
+      translate(x, y){
+        this.ctx.translate(x, y);
+        return this;
+      }
+      applyTransform(m){
+        // mはMT3. MT3で管理したいとき用
+        this.ctx.setTransform(...m.convert());
+        return this;
+      }
+      execute(code = ``, dict = {}){
+        if(code.length > 0){
+          createProcess(code, {dict:dict, executor:this})();
+        }
+        return this;
+      }
+      blend(operation = 'source-over'){
+        this.ctx.globalCompositeOperation = operation;
+        return this;
+      }
+      static create(x, options = {}){
+        // ラッパしか使わないならこっち
+        if(x instanceof HTMLCanvasElement || x instanceof OffscreenCanvas){
+          return new this(x.getContext('2d', options));
+        }
+        // 生のコンテキストを併用するならこっち
+        if(x instanceof CanvasRenderingContext2D){
+          return new this(x);
+        }
+        return null;
+      }
+    }
+
     // よくわからないおもちゃ
     applications.GridSpace = GridSpace;
 
@@ -21107,6 +22113,7 @@ void main(){
     //applications.codeSnipets = codeSnipets; // 社外秘
     applications.ShaderPrototype = ShaderPrototype;
     applications.PlaneShader = PlaneShader;
+    applications.FilterShader = FilterShader;
     applications.PointShader = PointShader;
     applications.TFFShader = TFFShader;
     applications.StandardLightingShader = StandardLightingShader;
@@ -21116,6 +22123,7 @@ void main(){
     applications.RenderSystem = RenderSystem;
     applications.RenderFree = RenderFree;
     applications.Render2D = Render2D;
+    applications.RenderFilter = RenderFilter;
     applications.RenderPoints = RenderPoints;
     applications.RenderTFF = RenderTFF;
     applications.NoLightShader = NoLightShader;
@@ -21149,6 +22157,8 @@ void main(){
     applications.PSL = PBRSpotLight;
 
     // context2D関連
+    applications.Path2DWrapper = Path2DWrapper;
+    applications.Context2DWrapper = Context2DWrapper;
 
     // 簡易ツール
     applications.EasyCanvasSaver = EasyCanvasSaver;
