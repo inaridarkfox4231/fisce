@@ -6,7 +6,7 @@
  * @copyright 2026
  * @author fisce
  * @license ISC
- * @version 1.4.6
+ * @version 1.4.7
  */
 
 (function (global, factory) {
@@ -1748,17 +1748,36 @@
       }
     }
 
+    // constructの時のoption一覧
+    // maxHeight: デフォルト30%. 画面の縦幅に対する最大占有高さ
+    // backgroundColor: デフォルトはleft:不透明黒、right:やや不透明なnavy. leftとrightをそれぞれ決めるとグラデーションで色が付く。
+    // ダイレクトに文字列を指定して両方その色にできる
+    // color: デフォルト白。文字色。
+    // noConfig: 左上のconfigを用意しない。
     class EasyConsole{
       constructor(options = {}){
         const {
           maxHeight = '30%',
           backgroundColor = {},
-          color:defaultTextColor = 'white'
+          color:defaultTextColor = 'white',
+          noConfig = false
         } = options;
-        const {
-          left:leftBackgroundColor = `rgba(0,0,0,1.0)`,
-          right:rightBackgroundColor = `rgba(0,0,128,0.8)`
-        } = backgroundColor;
+
+        const backgroundColors = Array(2);
+        // 文字列の場合はleft,right両方に適用する
+        if(typeof backgroundColor === 'string'){
+          backgroundColors[0] = backgroundColor;
+          backgroundColors[1] = backgroundColor;
+        }else{
+          const {
+            left = `rgba(0,0,0,1.0)`,
+            right = `rgba(0,0,128,0.8)`
+          } = backgroundColor;
+          backgroundColors[0] = left;
+          backgroundColors[1] = right;
+        }
+        const leftBackgroundColor = backgroundColors[0];
+        const rightBackgroundColor = backgroundColors[1];
 
         const p = createElement('p', {style:{
           'font-family':"'メイリオ', 'Meiryo', sans-serif",
@@ -1843,15 +1862,17 @@
         });
         button_clear.innerText = 'clear';
 
-        cb_visible.appendChild(input_visible);
-        cb_visible.appendChild(label_visible);
-        cb_active.appendChild(input_active);
-        cb_active.appendChild(label_active);
-        cb_clear.appendChild(button_clear);
-        cfg.appendChild(cb_visible);
-        cfg.appendChild(cb_active);
-        cfg.appendChild(cb_clear);
-        document.body.appendChild(cfg);
+        if(!noConfig){
+          cb_visible.appendChild(input_visible);
+          cb_visible.appendChild(label_visible);
+          cb_active.appendChild(input_active);
+          cb_active.appendChild(label_active);
+          cb_clear.appendChild(button_clear);
+          cfg.appendChild(cb_visible);
+          cfg.appendChild(cb_active);
+          cfg.appendChild(cb_clear);
+          document.body.appendChild(cfg);
+        }
 
         this.p = p;
         this.content = ``;
@@ -1888,6 +1909,9 @@
       }
       inActivate(){
         this.active = false;
+      }
+      switchActiveState(){
+        this.active = !this.active;
       }
       updateText(){
         // innerHTMLでないと色を変えられないので変更
@@ -3874,8 +3898,6 @@
           const seed = this.eventSeeds[code];
           const recipe = (typeof seed === 'function' ? seed(presets) : seed);
           return recipe;
-          // 変なものが指定されている場合
-          return null;
         }
         // それが無い場合、まずmods一覧を見て行き、適用できるのがあったら適用する
         // modは適用できるだけ適用する。nullが返る場合は据え置きとし、次に行く。
@@ -10748,7 +10770,7 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
           console.log(`${name}:create vertex shader failed...`);
           const infoLog = gl.getShaderInfoLog(vsShader);
           console.error(infoLog);
-          ProgramWrapper.showInfoLogDetail(vs, infoLog);
+          ProgramWrapper.showInfoLogDetail(modifiedVertexShaderSource, infoLog);
           return this;
         }
         this.vsShader = vsShader;
@@ -10761,7 +10783,7 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
           console.log(`${name}:create fragment shader failed...`);
           const infoLog = gl.getShaderInfoLog(fsShader);
           console.error(infoLog);
-          ProgramWrapper.showInfoLogDetail(fs, infoLog);
+          ProgramWrapper.showInfoLogDetail(modifiedFragmentShaderSource, infoLog);
           return this;
         }
         this.fsShader = fsShader;
@@ -11210,7 +11232,6 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
           // おそらく行列1個しか使わないとか、そういう場合しか使わないかもだが。
           // あるいは特定の1箇所だけ行列やベクトル、単数で置き換える場合。1個だけの場合に[]でくくるのが冗長な場合。
           return WBOWrapper.convertToArray([data]);
-          return [];
         }
         // 長さ0の場合のエラーは特に出さないとする。
         if(data.length === 0){ return []; }
@@ -11287,11 +11308,9 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
         // 配列判定は中でやってるのでここでやる必要ないっすね。エラーを出してくれないので不便。
         // ついでに、MT4とかの場合のために単独配列にする処理を追加しよう。あんま使わないかもだが。
         //if(Array.isArray(data)){
-          const convertedData = WBOWrapper.convertToArray(data);
-          return new properArrayType(convertedData);
+        const convertedData = WBOWrapper.convertToArray(data);
+        return new properArrayType(convertedData);
         //}
-        // まあなんか返すか
-        return new Uint8Array(1);
       }
       static create(gl, target = null, data = null, options = {}){
         const wbo = new this(gl);
@@ -12385,7 +12404,7 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
         // どっちかnullの場合はどっちもnullとみなす
         if(width === null || height === null){
           if(src !== null){
-            if(src instanceof HTMLCanvasElement || src instanceof OffscreenCanvas){
+            if(src instanceof HTMLCanvasElement || src instanceof OffscreenCanvas || src instanceof HTMLImageElement){
               size.width = src.width;
               size.height = src.height;
             }else if(src instanceof HTMLVideoElement){
@@ -15162,7 +15181,8 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
     const {TypeErrorCatcher} = foxErrors;
     const {
       glEnum, glTypedArray, ProgramWrapper, WBOWrapper, VBOWrapper, UBOWrapper, IBOWrapper, VAOWrapper,
-      Texture2DWrapper, TextureCubeWrapper, Texture2DArrayWrapper, Texture3DWrapper, SamplerWrapper
+      Texture2DWrapper, TextureCubeWrapper, Texture2DArrayWrapper, Texture3DWrapper,
+      SamplerWrapper, RenderbufferWrapper, FramebufferWrapper
     } = webglUtils;
     const {
       Easing, Damper, Tree, saveCanvas, getTextAlign, getTextBoundingRect, mapAmount, Gun,
@@ -16625,6 +16645,12 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
 
     // MCS, scribbleFillのためのユーティリティ一覧
 
+    function _randomCircle(c, r){
+      const radius = Math.sqrt(Math.random()*Math.sqrt(r*r));
+      const angle = Math.PI*2*Math.random();
+      return Vecta.create(c.x + radius * Math.cos(angle), c.y + radius * Math.sin(angle));
+    }
+
     function _getCenterOfContour(contour = []){
       if(contour.length === 0){
         return Vecta.create(0,0);
@@ -17481,7 +17507,7 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
         return result;
       }
       static spline(coords = [], options = {}){
-        const {detail = 20, closed = false, factor = 0.5} = options;
+        const {detail = 20, closed = false, factor = 0.5, roughLength = 0, roughFactor = 0.5} = options;
       	// step1: non-closedの場合は頭とおしりを重複させて+2
       	// closedの場合はおしりに頭を付けてから頭とおしりをループさせるので+3
       	// step2: 距離の0.5乗をすべて算出して累積和を作る。
@@ -17496,6 +17522,14 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
         // coordsはVecta配列でもOKにしよう。座標列挙でもいいけどどっちもOKにしよう。
         const data = (typeof coords[0] === 'number' ? this.convertToVectors(coords) : coords);
 
+        // roughLengthを正の値にすることでそれで分割されてfactorでいじってラフにする
+        if(roughLength > 0){
+          evenlySpacing(data, {minLength:roughLength, closed});
+          for(const p of data){
+            p.set(_randomCircle(p, roughLength*roughFactor));
+          }
+        }
+
       	const ps = data.slice();
       	if(closed){
       		ps.unshift(data[data.length-1]);
@@ -17504,11 +17538,12 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
       		ps.unshift(data[0]);
       		ps.push(data[data.length-1]);
       	}
+
       	const ds = []
       	for(let i=0; i<ps.length-1; i++){
       		ds.push(ps[i].dist(ps[i+1]));
       	}
-         const ts = [0];
+        const ts = [0];
       	for(let i=0; i<ps.length-1; i++){
       		// ここでts[i+1] = ts[i] + 1; とするとp5と全く同じ曲線になる。
       		// 要するにts[i]=iで、つまりiをそのまま採用するというわけですね。
@@ -17517,24 +17552,24 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
       	const N = ps.length;
       	const result = [];
 
-         const vMap = (v, w, t, t0, t1) => {
-      		const r = (t0<t1 ? (t-t0)/(t1-t0) : 0);
-      		return v.lerp(w, r, true);
-      	}
+        const vMap = (v, w, t, t0, t1) => {
+          const r = (t0<t1 ? (t-t0)/(t1-t0) : 0);
+          return v.lerp(w, r, true);
+        }
 
       	for(let i=1; i<N-2; i++){
       		for(let k=0; k<detail; k++){
-      			const t = (1-k/detail)*ts[i] + (k/detail)*ts[i+1];
-      			const as = [];
-      			for(let h=0; h<3; h++){
-      	        as[h] = vMap(ps[i+h-1], ps[i+h], t, ts[i+h-1], ts[i+h]);
-               }
-      			const bs = [];
-      			for(let h=0; h<2; h++){
-      				bs[h] = vMap(as[h], as[h+1], t, ts[i+h-1], ts[i+h+1]);
-      			}
-      			const c = vMap(bs[0], bs[1], t, ts[i], ts[i+1]);
-      			result.push(c);
+            const t = (1-k/detail)*ts[i] + (k/detail)*ts[i+1];
+            const as = [];
+            for(let h=0; h<3; h++){
+              as[h] = vMap(ps[i+h-1], ps[i+h], t, ts[i+h-1], ts[i+h]);
+            }
+            const bs = [];
+            for(let h=0; h<2; h++){
+            	bs[h] = vMap(as[h], as[h+1], t, ts[i+h-1], ts[i+h+1]);
+            }
+            const c = vMap(bs[0], bs[1], t, ts[i], ts[i+1]);
+            result.push(c);
       		}
       	}
       	if(!closed){
@@ -17569,19 +17604,13 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
       		properData.push(from.lerp(to, r + rough*(Math.random()*2-1)*(Math.sin(Math.PI*r)), true));
       	}
 
-        const randomCircle = (c, r) => {
-        	const radius = Math.sqrt(Math.random()*Math.sqrt(r*r));
-        	const angle = Math.PI*2*Math.random();
-        	return Vecta.create(c.x + radius * Math.cos(angle), c.y + radius * Math.sin(angle));
-        }
-
       	properData.push(to);
       	const result = [];
       	const resultHalf = [];
       	for(let i=0; i<properData.length; i++){
       		const p = properData[i];
-      		result.push(randomCircle(p, rough*L));
-      		resultHalf.push(randomCircle(p, roughHalf*L));
+      		result.push(_randomCircle(p, rough*L));
+      		resultHalf.push(_randomCircle(p, roughHalf*L));
       	}
       	if(double){
           // resultHalfの向きを逆にする
@@ -19256,11 +19285,12 @@ uv = 0.5 + 0.5 * uv;
         // PlaneShaderに似ているが、leftDown固定である。まあもちろんいじるのは自由だが。
         // というのもtexture -> textureが前提のため、ビューポートの関係で同じピクセル同士で移り合うようにしたいため。
         // もちろんcompressionでもいい。そこは自由。
-        // widthとheightを作る際にshaderOptionで指定すると
-        // iuvがfsで使える
-        // texelFetchでidxとidyで隣接を取れる
-        // width,heightを決めずにw,hを自由に取ってuvに掛けてivec2しても可。
-        // 出力はvec4のcolorだが、いじる場合もある。
+        // widthとheightを作る際にshaderOptionで指定すると...
+        // texelFetchやめました。理由はwrapが機能しないから。おそらくfilterも機能しない。
+        // それだとフィルタリングで困るので、普通にやる。
+        // uSizeをダブルユニフォームとし、コンプレッションの場合はfsで0.5/uSizeをuvから引いて使う。
+        // vsでdx,dyをuSizeで割る
+        // 通常のwidth,height指定の場合はvsでそれをやるのでそのまま使える形。
 
         const decl = this.createPreDeclaration();
         const {vs:v, fs:f} = this.descriptors;
@@ -19271,7 +19301,11 @@ ${decl.vs.precision}
 const vec2[4] pos = vec2[](
   vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0), vec2(1.0, 1.0)
 );
+const vec2 cSize = vec2(float(${this.width}), float(${this.height}));
+
 out vec2 vUv;
+out vec2 vDx;
+out vec2 vDy;
 
 ${v.declaration}
 
@@ -19279,20 +19313,30 @@ ${decl.vs.attribute}
 ${decl.vs.uniform}
 ${decl.vs.varying}
 
+uniform vec2 uSize;
+
 ${v.global}
 
 void main(){
   vec2 uv = pos[gl_VertexID];
+  vec2 dx = vec2(1.0, 0.0);
+  vec2 dy = vec2(0.0, 1.0);
 
   vec2 position = uv; // これもおそらくいじる機会は無い。
   float depth = 0.0; // depthをいじる機会は多分無い
 
   // leftDown.
   uv = 0.5 + 0.5*uv;
+  dx /= cSize;
+  dy /= cSize;
 
+  // 独自のuSizeを使う場合はここでdx,dyをそれぞれuSizeで割る
+  // その場合cSizeはvec2(1.0,1.0)なので上記の割り算は自明処理であり、そのまま割れば良い。
   ${v.main.replaceAll(/\n/g, "\n  ")}
 
   vUv = uv;
+  vDx = dx;
+  vDy = dy;
   ${v.post.replaceAll(/\n/g, "\n  ")}
   ${v.output.replaceAll(/\n/g, "\n  ")}
 }
@@ -19304,13 +19348,12 @@ ${decl.fs.precision}
 ${f.declaration}
 
 in vec2 vUv;
-const vec2 cSize = vec2(float(${this.width}), float(${this.height}));
+in vec2 vDx;
+in vec2 vDy;
 
 ${decl.fs.uniform}
 ${decl.fs.varying}
 
-// 独自にiuvを作りたい場合用にvec2のuSizeを用意する。
-// iuvはivec2(uv * uSize)で簡単に作れる。
 uniform vec2 uSize;
 
 ${f.global}
@@ -19319,9 +19362,8 @@ ${f.outlet}
 
 void main(){
   vec2 uv = vUv;
-  ivec2 iuv = ivec2(uv * cSize);
-  ivec2 idx = ivec2(1, 0);
-  ivec2 idy = ivec2(0, 1);
+  vec2 dx = vDx;
+  vec2 dy = vDy;
 
   vec4 color = vec4(1.0);
 
@@ -19675,7 +19717,7 @@ void main(){
       }
       static createTextureTools(gl, layout = ``, dict = {}){
         const result = parseDesignDescription(layout, RenderSystem.TEXTURE_TOOL_DESIGN, {dict});
-        const tools = {texture:{}, sampler:{}};
+        const tools = {texture:{}, sampler:{}, renderbuffer:{}, framebuffer:{}};
 
         const {texture = null, init = null, update = null} = result.textures;
         if(texture !== null){
@@ -19743,6 +19785,48 @@ void main(){
           for(const data of bind.content){
             TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools samplers.bind: invalid name specification.');
             tools.sampler[data.name].bind(data.index);
+          }
+        }
+
+        const {renderbuffer = null} = result.renderbuffers;
+        if(renderbuffer !== null){
+          for(const data of renderbuffer.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools renderbuffers.renderbuffer: invalid name specification.');
+            const rb = RenderbufferWrapper.create(gl);
+            rb.init(data.internalFormat, data.width, data.height);
+            tools.renderbuffer[data.name] = rb;
+          }
+        }
+
+        const {framebuffer = null, attachRenderbuffer = null, attachTexture = null, attachTextureLayer = null} = result.framebuffers;
+        if(framebuffer !== null){
+          for(const data of framebuffer.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools framebuffers.framebuffer: invalid name specification.');
+            tools.framebuffer[data.name] = FramebufferWrapper.create(gl);
+          }
+        }
+        if(attachRenderbuffer !== null){
+          for(const data of attachRenderbuffer.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools framebuffers.attachRenderbuffer: invalid name specification.');
+            const fbo = tools.framebuffer[data.name];
+            const rb = tools.renderbuffer[data.renderbuffer];
+            fbo.attachRenderbuffer(rb, data.attachment);
+          }
+        }
+        if(attachTexture !== null){
+          for(const data of attachTexture.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools framebuffers.attachTexture: invalid name specification.');
+            const fbo = tools.framebuffer[data.name];
+            const tex = tools.texture[data.texture];
+            fbo.attachTexture(tex, data.target, data.attachment);
+          }
+        }
+        if(attachTextureLayer !== null){
+          for(const data of attachTextureLayer.content){
+            TypeErrorCatcher.throw(data.name, 'string', 'createTextureTools framebuffers.attachTextureLayer: invalid name specification.');
+            const fbo = tools.framebuffer[data.name];
+            const tex = tools.texture[data.texture];
+            fbo.attachTextureLayer(tex, data.layer, data.attachment);
           }
         }
 
@@ -19865,6 +19949,35 @@ void main(){
             keys:['name', 'index'],
             values:['smp0', 0]
           }
+        },
+        renderbuffers:{
+          renderbuffer:{
+            type:'enum',
+            keys:['name', 'internalFormat', 'width', 'height'],
+            values:['rb0', 'depth_component32f', 1, 1]
+          }
+        },
+        framebuffers:{
+          framebuffer:{
+            type:'enum',
+            keys:['name'],
+            values:['fbo0']
+          },
+          attachRenderbuffer:{
+            type:'enum',
+            keys:['name', 'renderbuffer', 'attachment'],
+            values:['fbo0', 'rb0', 'depth_attachment']
+          },
+          attachTexture:{
+            type:'enum',
+            keys:['name', 'texture', 'target', 'attachment'],
+            values:['fbo0', 'tex0', '2d', 'color_attachment0']
+          },
+          attachTextureLayer:{
+            type:'enum',
+            keys:['name', 'texture', 'layer', 'attachment'],
+            values:['fbo0', 'tex0', 0, 'color_attachment0']
+          }
         }
       }
     };
@@ -19916,6 +20029,392 @@ void main(){
       }
       static create(){
         return new this(...arguments);
+      }
+    }
+
+    // FilterRenderer
+    // textureを決めてindexとか色々決める
+    // まあ基本0を使うことになりそうだけど
+    // customFilterもできるでしょ。やろうと思えば。buildでやる？
+    class FilterRenderer{
+      constructor(gl, w = 1, h = 1){
+        this.gl = gl;
+        this.fbo = FramebufferWrapper.create(gl);
+        this.srcWidth = w;
+        this.srcHeight = h;
+        this.dstWidth = w;
+        this.dstHeight = h;
+        this.renderer = RenderFilter.create(gl);
+        this.filterIsPrepared = {
+          gray:false, threshold:false, invert:false, posterize:false,
+          erode:false, dilate:false, blur:false
+        }; // フラグたち！
+      }
+      srcSize(w, h){
+        this.srcWidth = w;
+        this.srcHeight = h;
+        return this;
+      }
+      dstSize(w, h){
+        this.dstWidth = w;
+        this.dstHeight = h;
+        return this;
+      }
+      updateFilter(type){
+        if(!this.filterIsPrepared[type]){
+          FilterRenderer[`create_${type}Filter`](this.renderer);
+          this.filterIsPrepared[type] = true;
+        }
+        return this;
+      }
+      build(layout, name){
+        // カスタムはこれでいいと思う。
+        // んでapplyFilter使えばいいかと。
+        this.renderer.build(layout, name);
+        return this;
+      }
+      applyFilter(type = 'gray', index = 0, src = null, dst = null, callback = (renderer) => {}){
+        if(src === null){
+          console.error(`applyFilter: src is null.`);
+          return this;
+        }
+        const rf = this.renderer;
+        src.bind(index);
+        // dstがnullでも可にする。offscreenに落とす場合とかはそうだろう。
+        // なおy逆必須...
+        if(dst !== null){
+          this.fbo.attachTexture(dst);
+          this.fbo.bind();
+        }
+        this.gl.viewport(0, 0, this.dstWidth, this.dstHeight);
+        rf.useProgram(type);
+        rf.setUniform('uSize', [this.srcWidth, this.srcHeight]);
+        rf.setUniform('uTex', index);
+        // もしクリアしたい場合などはここでクリアする。必要ならば。
+        callback(rf);
+        rf.render();
+        if(dst !== null){
+          this.fbo.unbind();
+        }
+        return this;
+      }
+      gray(textures = [], params = {}){
+        if(textures.length < 2){
+          console.error('grayFilter requires 2 textures.');
+          return this;
+        }
+
+        this.updateFilter('gray');
+        const {index = 0} = params;
+        const src = textures[0];
+        const dst = textures[1];
+        this.applyFilter('gray', index, src, dst);
+
+        return this;
+      }
+      invert(textures = [], params = {}){
+        if(textures.length < 2){
+          console.error('invertFilter requires 2 textures.');
+          return this;
+        }
+
+        this.updateFilter('invert');
+        const {index = 0} = params;
+        const src = textures[0];
+        const dst = textures[1];
+        this.applyFilter('invert', index, src, dst);
+
+        return this;
+      }
+      // これだとuniform使えないので改変が必要。indexとかは全部パラメータでいいだろ
+      threshold(textures = [], params = {}){
+        if(textures.length < 2){
+          console.error('thresholdFilter requires 2 textures.');
+          return this;
+        }
+
+        this.updateFilter('threshold');
+        const {index = 0, threshold = 0.5} = params;
+        const src = textures[0];
+        const dst = textures[1];
+        this.applyFilter('threshold', index, src, dst, (rf) => {
+          rf.setUniform('uThreshold', threshold);
+        });
+
+        return this;
+      }
+      posterize(textures = [], params = {}){
+        if(textures.length < 2){
+          console.error('posterizeFilter requires 2 textures.');
+          return this;
+        }
+
+        this.updateFilter('posterize');
+        const {index = 0, level = 3} = params;
+        const src = textures[0];
+        const dst = textures[1];
+        this.applyFilter('posterize', index, src, dst, (rf) => {
+          rf.setUniform('uLevel', level);
+        });
+
+        return this;
+      }
+      dilate(textures = [], params = {}){
+        if(textures.length < 2){
+          console.error('dilateFilter requires 2 textures.');
+          return this;
+        }
+
+        this.updateFilter('dilate');
+        const {index = 0} = params;
+        const src = textures[0];
+        const dst = textures[1];
+        this.applyFilter('dilate', index, src, dst);
+
+        return this;
+      }
+      erode(textures = [], params = {}){
+        if(textures.length < 2){
+          console.error('erodeFilter requires 2 textures.');
+          return this;
+        }
+
+        this.updateFilter('erode');
+        const {index = 0} = params;
+        const src = textures[0];
+        const dst = textures[1];
+        this.applyFilter('erode', index, src, dst);
+
+        return this;
+      }
+      blur(textures = [], params = {}){
+        // src -> mid, mid -> dstでやる。
+        if(textures.length < 3){
+          console.error('blurFilter requires 3 textures.');
+          return this;
+        }
+
+        this.updateFilter('blur');
+        const {index = 0, radius = 4} = params;
+        const src = textures[0];
+        const mid = textures[1];
+        const dst = textures[2];
+        this.applyFilter('blur', index, src, mid, (rf) => {
+          rf.setUniform('uRadius', radius);
+          rf.setUniform('uDirection', 0);
+        });
+        this.applyFilter('blur', index, mid, dst, (rf) => {
+          rf.setUniform('uRadius', radius);
+          rf.setUniform('uDirection', 1);
+        });
+
+        return this;
+      }
+      static create_grayFilter(renderer){
+        renderer.build(`
+          @fs
+            <uniform>
+              sampler2D uTex;
+            <declaration>
+              const vec3 grayVector = vec3(0.2126, 0.7152, 0.0722);
+            <main>
+              vec4 tex = texture(uTex, uv);
+              vec3 texColor = tex.rgb/tex.a;
+              texColor = vec3(dot(grayVector, texColor));
+              color = vec4(texColor, 1.0) * tex.a;
+        `, 'gray');
+      }
+      static create_invertFilter(renderer){
+        renderer.build(`
+          @fs
+            <uniform> sampler2D uTex;
+            <main>
+              vec4 tex = texture(uTex, uv);
+              vec3 texColor = tex.rgb/tex.a;
+              texColor = 1.0 - texColor;
+              color = vec4(texColor, 1.0) * tex.a;
+        `, 'invert');
+      }
+      static create_thresholdFilter(renderer){
+        renderer.build(`
+          @fs
+            <uniform>
+              sampler2D uTex;
+              float uThreshold;
+            <declaration>
+              const vec3 grayVector = vec3(0.2126, 0.7152, 0.0722);
+            <main>
+              vec4 tex = texture(uTex, uv);
+              vec3 texColor = tex.rgb/tex.a;
+              float grayFactor = dot(texColor, grayVector);
+              if(grayFactor > uThreshold){
+                texColor = vec3(1.0);
+              }else{
+                texColor = vec3(0.0);
+              }
+              color = vec4(texColor, 1.0) * tex.a;
+        `, 'threshold');
+      }
+      static create_posterizeFilter(renderer){
+        renderer.build(`
+          @fs
+            <precision>
+              high int;
+            <uniform>
+              sampler2D uTex;
+              int uLevel;
+            <global>
+              vec4 posterizeFilter(in vec4 c, in int level){
+                vec3 col = c.rgb/c.a;
+                int red = int(col.r * 255.0);
+                int green = int(col.g * 255.0);
+                int blue = int(col.b * 255.0);
+
+                float levels1 = float(level - 1);
+
+                red = ((red * level) >> 8) * 255;
+                green = ((green * level) >> 8) * 255;
+                blue = ((blue * level) >> 8) * 255;
+
+                vec3 result = vec3(red, green, blue) / levels1;
+                col = result / 255.0;
+                return vec4(col, 1.0) * c.a;
+              }
+            <main>
+              vec4 tex = texture(uTex, uv);
+              vec3 texColor = tex.rgb/tex.a;
+              int red = int(texColor.r * 255.0);
+              int green = int(texColor.g * 255.0);
+              int blue = int(texColor.b * 255.0);
+
+              float levels1 = float(uLevel - 1);
+
+              red = ((red * uLevel) >> 8) * 255;
+              green = ((green * uLevel) >> 8) * 255;
+              blue = ((blue * uLevel) >> 8) * 255;
+
+              vec3 result = vec3(red, green, blue) / levels1;
+              texColor = result / 255.0;
+              color = vec4(texColor, 1.0) * tex.a;
+        `, 'posterize');
+      }
+      static create_dilateFilter(renderer){
+        renderer.build(`
+          @vs
+            <main>
+              dx /= uSize;
+              dy /= uSize;
+          @fs
+            <uniform>
+              sampler2D uTex;
+            <declaration>
+              const vec3 luminationVector = vec3(0.3019, 0.5921, 0.1098);
+            <main>
+              vec4 tex = texture(uTex, uv);
+              vec4 texR = texture(uTex, uv + dx);
+              vec4 texL = texture(uTex, uv - dx);
+              vec4 texU = texture(uTex, uv - dy);
+              vec4 texD = texture(uTex, uv + dy);
+
+              vec3 col = tex.rgb/tex.a;
+              vec3 colR = texR.rgb/texR.a;
+              vec3 colL = texL.rgb/texL.a;
+              vec3 colU = texU.rgb/texU.a;
+              vec3 colD = texD.rgb/texD.a;
+
+              float lum = dot(col, luminationVector);
+              float lumR = dot(colR, luminationVector);
+              float lumL = dot(colL, luminationVector);
+              float lumU = dot(colU, luminationVector);
+              float lumD = dot(colD, luminationVector);
+
+              vec3 result = col;
+              float curLum = lum;
+              if(lumR > curLum){ curLum = lumR; result = colR; }
+              if(lumL > curLum){ curLum = lumL; result = colL; }
+              if(lumU > curLum){ curLum = lumU; result = colU; }
+              if(lumD > curLum){ curLum = lumD; result = colD; }
+
+              color = vec4(result, 1.0) * tex.a;
+        `, 'dilate');
+      }
+      static create_erodeFilter(renderer){
+        renderer.build(`
+          @vs
+            <main>
+              dx /= uSize;
+              dy /= uSize;
+          @fs
+            <uniform>
+              sampler2D uTex;
+            <declaration>
+              const vec3 luminationVector = vec3(0.3019, 0.5921, 0.1098);
+            <main>
+              vec4 tex = texture(uTex, uv);
+              vec4 texR = texture(uTex, uv + dx);
+              vec4 texL = texture(uTex, uv - dx);
+              vec4 texU = texture(uTex, uv - dy);
+              vec4 texD = texture(uTex, uv + dy);
+
+              vec3 col = tex.rgb/tex.a;
+              vec3 colR = texR.rgb/texR.a;
+              vec3 colL = texL.rgb/texL.a;
+              vec3 colU = texU.rgb/texU.a;
+              vec3 colD = texD.rgb/texD.a;
+
+              float lum = dot(col, luminationVector);
+              float lumR = dot(colR, luminationVector);
+              float lumL = dot(colL, luminationVector);
+              float lumU = dot(colU, luminationVector);
+              float lumD = dot(colD, luminationVector);
+
+              vec3 result = col;
+              float curLum = lum;
+              if(lumR < curLum){ curLum = lumR; result = colR; }
+              if(lumL < curLum){ curLum = lumL; result = colL; }
+              if(lumU < curLum){ curLum = lumU; result = colU; }
+              if(lumD < curLum){ curLum = lumD; result = colD; }
+
+              color = vec4(result, 1.0) * tex.a;
+        `, 'erode');
+      }
+      static create_blurFilter(renderer){
+        renderer.build(`
+          @vs
+            <main>
+              dx /= uSize;
+              dy /= uSize;
+          @fs
+            <uniform>
+              sampler2D uTex;
+              float uRadius;
+              int uDirection;
+            <main>
+              vec4 result = vec4(0.0);
+              float radius = floor(uRadius * 3.5);
+              float sum = 0.0;
+              if (radius < 1.0) { radius = 1.0; }
+              if (radius > 248.0) { radius = 248.0; }
+              for(float i = 0.0; i < 496.0; i += 1.0){
+                if (i > radius * 2.0){ break; }
+                vec2 offset = vec2(0.0);
+                if (uDirection == 0) {
+                  offset = (i - radius) * dx;
+                } else {
+                  offset = (i - radius) * dy;
+                }
+                vec4 tex = texture(uTex, uv + offset);
+
+                float weight = pow(radius - abs(i - radius), 2.0);
+                result += tex * weight;
+                sum += weight;
+              }
+              if(sum == 0.0){
+                color = texture(uTex, uv);
+              }else{
+                color = result / sum;
+              }
+        `, 'blur');
       }
     }
 
@@ -21764,6 +22263,36 @@ void main(){
         if(this.currentPath === null){ return this.ctx; }
         return this.currentPath;
       }
+      drawImage(img, regions = {}){
+        const {src = [], dst = []} = regions;
+        // srcのデフォルトはimgのwidthとheightっすね
+        const properSrc = Array(4);
+        if(src.length === 0){
+          properSrc[0] = 0; properSrc[1] = 0; properSrc[2] = img.width; properSrc[3] = img.height;
+        }else if(src.length <= 2){
+          properSrc[0] = src[0];
+          properSrc[1] = (src.length < 2 ? src[0] : src[1]);
+          properSrc[2] = img.width; properSrc[3] = img.height;
+        }else{
+          properSrc[0] = src[0]; properSrc[1] = src[1]; properSrc[2] = src[2];
+          properSrc[3] = (src.length < 4 ? src[2] : src[3]);
+        }
+        // dstのデフォルトもimgのwidthとheightでいいっすね。
+        const properDst = Array(4);
+        if(dst.length === 0){
+          properDst[0] = 0; properDst[1] = 0; properDst[2] = img.width; properDst[3] = img.height;
+        }else if(dst.length <= 2){
+          properDst[0] = dst[0];
+          properDst[1] = (dst.length < 2 ? dst[0] : dst[1]);
+          properDst[2] = img.width;
+          properDst[3] = img.height;
+        }else{
+          properDst[0] = dst[0]; properDst[1] = dst[1]; properDst[2] = dst[2];
+          properDst[3] = (dst.length < 4 ? dst[2] : dst[3]);
+        }
+        this.ctx.drawImage(img, ...properSrc, ...properDst);
+        return this;
+      }
       setPath(name = 'path'){
         if(name === null){
           this.currentPath = null;
@@ -21902,6 +22431,10 @@ void main(){
         this.current = [x, y];
         return this;
       }
+      square(x, y, size){
+        // rectのwidth=heightバージョン
+        return this.rect(x, y, size, size);
+      }
       roundRect(x, y, width, height, radius){
         this.targetContext.roundRect(...arguments);
         if(this.currentPath !== null){ return this; }
@@ -21941,6 +22474,10 @@ void main(){
         this.ctx.arc(...args);
         this.current = edges[1];
         return this;
+      }
+      circle(x, y, radius, options = {}){
+        // arcの円バージョン
+        return this.arc(x, y, radius, 0, Math.PI*2, options);
       }
       draw(commandString = ``){
         if(this.currentPath !== null){
@@ -22016,6 +22553,22 @@ void main(){
       rg(){
         // エイリアス
         return this.createRadialGradient(...arguments);
+      }
+      createPattern(src, repetition = 'repeat'){
+        const ptn = this.ctx.createPattern(src, repetition);
+        return ptn;
+      }
+      applyPatternTransform(ptn, transform = ``, dict = {}){
+        if(transform instanceof MT3){
+          ptn.setTransform(new DOMMatrix(transform.convert()));
+        }else if(typeof transform === 'string'){
+          const m = new MT3();
+          createProcess(transform, {dict:dict, executor:m})();
+          ptn.setTransform(new DOMMatrix(m.convert()));
+        }else if(Array.isArray(transform)){
+          ptn.setTransform(new DOMMatrix(transform));
+        }
+        return this;
       }
       setTransform(){
         this.ctx.setTransform(...arguments);
@@ -22124,6 +22677,7 @@ void main(){
     applications.RenderFree = RenderFree;
     applications.Render2D = Render2D;
     applications.RenderFilter = RenderFilter;
+    applications.FilterRenderer = FilterRenderer;
     applications.RenderPoints = RenderPoints;
     applications.RenderTFF = RenderTFF;
     applications.NoLightShader = NoLightShader;

@@ -330,11 +330,11 @@ texturesはtexture,init,updateでtextureがまず名前、型、フォーマッ�
 updateはlayerのみ用意。cubeや2d_arrayの場合にソースをハメるのに使える。ただこっちでハメなくてもいい場合は使わない。  
 samplersはsampler,filter,wrap,compare,bindで、ここでバインドしちゃえば外に出す必要も無かったりする。  
 もちろん出してもいいが。{texture,sampler}という形になり、ここから取る。  
-## foxTessのimportをfoxApplicationsからfoxGeometryToolsに移動  
+### foxTessのimportをfoxApplicationsからfoxGeometryToolsに移動  
 バグです。なので1.4.4ではtessPlaneとtessBoardが使えない。なんてこった。  
-## setMatricesのoptionにtransform,dictを追加  
+### setMatricesのoptionにtransform,dictを追加  
 記述方法はGeometry3Dと同じです。resetが必要な場合は別途指示します。  
-## blendSnipetを一通り用意  
+### blendSnipetを一通り用意  
 multiplyとかscreenなど。クリッピングを0,1,2で指定できる。  
 注意点としては、RGBについては乗算前であることが前提のため、テクスチャから採取したrgbaの場合はrgbをaで割る処理が必須になる。  
 場合によってはrgbをaで割った後でさらに0～1でclampしないといけない場合もある。
@@ -350,7 +350,7 @@ createBlendColorはすべてのブレンドスニペットに含まれている�
 ## 1.4.6
 前回のblendSnipetで使い勝手の悪い部分があったので修正、新しいRenderSystemとしてRenderFilterの導入、など。
 
-## blendSnipetで3が付いてるのを排除してoverloadに変更  
+### blendSnipetで3が付いてるのを排除してoverloadに変更  
 たとえばscreen3(rgb0, rgb1)とかやってたと思うんですが、やめました。普通にscreenです。  
 知識不足で、引数リストさえ異なるのであればオーバーロードは可能なのでした。ごめんね。  
 ついでにvec4バージョンで最後の0,1,2を除くバージョンも用意しました。無い場合は0になります（通常ブレンド）。  
@@ -361,19 +361,19 @@ vec3バージョンはあくまで不透明用です。不透明でいちいち1
 結果の方は乗算済みなので、そのまま出力できますが、さらにブレンドする場合にはまたfitでaを除く必要があります。  
 自由に色や透明度を決める場合は、自由に色を決めて、アルファをなんらかのグラデーションで用意して、別々でvec4として扱えばいいですね。  
 
-## isampler2Dやusampler2Dなどのuniform型を追加  
+### isampler2Dやusampler2Dなどのuniform型を追加  
 いわゆるred_integerなどの整数値テクスチャを用いる場合、uniform型はisamplerやusamplerを用います。  
 これを使うことで取得値がintやuintになります。なおfboに整数テクスチャをセットしてintやuintの出力で描画することもできます。  
 なおprecision必須で、たとえばint32で扱う場合はhighを指定します。  
 
-## FilterShaderとRenderFilterを導入  
+### FilterShaderとRenderFilterを導入  
 Render2Dの変種だが、texture -> textureのレンダリングに特化している。
 leftDown固定で、fsの方はiuv,idx,idyが存在し、texelFetchでピンポイントで隣接セルを参照できる。  
 ただしshaderOptionでwidth,heightをセットするfboに合わせた場合。そうではなく自由に決めることもできる。  
 それにはvec2のuSizeに数を入れてivec2(uv*uSize)とすればiuvを適切に上書きできる。  
 同じセルを簡単に参照できるので、float texture swapにも使える。  
 
-## MCSに新たにspline, scribbleLine, scribbleFillを追加  
+### MCSに新たにspline, scribbleLine, scribbleFillを追加  
 MCSに新しい仲間が！splineはいわゆるスプライン曲線。複数の点を与えた時にそれらを滑らかにつなげる。  
 閉曲線でも可能だが、始点と終点は重複できないので注意してね。重複しなければ滑らかなおにぎりができる。  
 scribbleLineは雑に描いたような線ができる。なおアルゴリズムだが、mikuさんのこれを参考にしている：
@@ -383,7 +383,7 @@ https://zenn.dev/baroqueengine/articles/d0f0c4fd7ac41b
 scribbleFillはcontoursに対して塗りつぶしを実行する。evenoddFillではあるが、nonzeroができないわけではなくて、  
 たとえばlibtessとか使ってevenoddに落とせば可能。  
 
-## Path2DWrapperとContext2DWrapperを導入  
+### Path2DWrapperとContext2DWrapperを導入  
 待望の2Dcontextのラッパを用意しました。これ迷ったんですが、さすがに面倒になってきたので。  
 とはいえ従来のメソッドでは2Dのcontextをそのまま使うものもあるので、そういうのも移植すればいいんだろうが、  
 めんどうなのでしない。  
@@ -399,3 +399,56 @@ blendでglobalCompositeOperationを決められる。まあ面倒だから。そ
 lgとrgでそれぞれcreateLinearGradientとcreateRadialGradientのWrapperで、stopとかはダイレクトに指定できます。
 
 もうすぐこの開発終わりですね。  
+
+## 1.4.7
+前回の新機能の不具合の修正、及びフィルター処理などの新機能の追加。あるいは細かいバグ対応など。  
+
+### FilterShaderでtexelFetchを想定していたのを取りやめ  
+iuv,idx,idyでtexelFetch想定で取得しようとしていました。これを廃止。  
+それで、dx,dyなどで取得するようにしました。uvもそのまま。作る際にサイズを指定することもできるが、uniformが一般的。  
+uSizeでsetUniformで長さ2の配列で指定する。  
+compressionの場合は、0.5/uSizeを引くととびとびでアクセスできる。  
+理由はtexelFetchだとテクスチャのフィルターやラップが機能しないため。  
+
+### splineのoptionにroughLengthとroughFactorを追加  
+roughLength=0だが、これを大きくすると、その範囲で雑に点を取り、雑な線になる。いわゆるscribbleCurveみたいなことをするための機能。  
+
+### Texture2DWrapperのinitにHTMLImageElementを追加  
+非対応でした。ゆえにロード画像が使えませんでした。困るなぁ。  
+
+### FilterRendererをfoxApplicationsに導入  
+いわゆるフィルター処理。作る際にサイズを指定し、そのサイズで色々実行する。ソースとデストは個別にサイズを決められる。  
+srcSize(w,h)とかdstSize(w,h)である。grayやinvertがある。texturesに長さ2や3のテクスチャの配列（blurの場合は3）を指定する。  
+2つ目の引数はoptionでtextureを使う際のindex（デフォルトは0）とかthresholdのパラメータなどを決める。  
+仕様の都合上、blurにおいてはsrcもdstも同じサイズであることが要求される。  
+buildでカスタムフィルターを用意し、applyFilterで手動実行したりできる。  
+blendについては基本的にオフで実行することが想定されているので完全上書きですね。  
+いずれコールバックも用意するかもしれないが、今のところはtextureの中身を上書きする関数という位置付けです。  
+もし要望があれば応じます。  
+
+### Context2DWrapperにcircle, squareを追加  
+arcの半径までのバージョンで円、rectの横幅までのバージョンでsquareを追加。  
+
+### Context2DWrapperにcreatePattern, applyPatternTransformを追加  
+createPatternではimgとリピートを決める（repeatデフォルト）。applyPatternTransformはパターンとtransformを引数に取る。  
+transformは配列でもいいしMT3でもいいしプロセス記述でもいい。  
+
+### Context2DWrapperにdrawImageを追加  
+imgの他、optionでsrcとdstを配列で指定する。それぞれのデフォルトは0,0,img.width,img.heightである。  
+
+### createTextureToolsにrenderbuffersとframebuffersを追加  
+renderbuffers: renderbufferのみ。internalFormat,width,heightまとめて決めちゃう。  
+framebuffers: framebuffer, attachRenderbuffer, attachTexture, attachTextureLayerの4つ。  
+つまりレンダーバッファのアタッチまでくらいなら文字列で完結させられる。  
+
+### showInfoLogDetailにおけるエラー行表示のバグを解消  
+なんと、modify前のソースを送ってたんですね...そのせいでエラー行が適切に表示されなかった。  
+うすうす勘づいてはいたんだけど...  
+これで安心ですね。  
+
+### EasyConsoleのいくつかの変更  
+backgroundColorに文字列を許した。leftもrightも同じ色になる。  
+noConfig. これを指定すると左上のconfigが消える。  
+switchActiveState. これによりactive状態を切り替えられる。コピペする際は止めないといけない。そんなところ。  
+
+今回は以上です。
