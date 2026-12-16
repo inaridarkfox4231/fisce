@@ -6,7 +6,7 @@
  * @copyright 2026
  * @author fisce
  * @license ISC
- * @version 1.4.7
+ * @version 1.4.8
  */
 
 (function (global, factory) {
@@ -894,6 +894,32 @@
         if(immutable){ return c; }
         for(let i=0; i<a.length; i++){ a[i] = c[i]; }
         return a;
+      }
+      randomCircle(r = 1){
+        // 円周上の点を勝手に取る。長さ2の配列。
+        const theta = Math.PI*2*this.rdm();
+        return [r * Math.cos(theta), r * Math.sin(theta)];
+      }
+      randomDisc(r = 1, centerFactor = 1){
+        // centerFactorは中心への偏り方。1より大きいと中心に寄り、1より小さいと外側に寄る。
+        const factor = centerFactor / 2;
+        const radius = r * Math.pow(this.rdm(), factor);
+        return this.randomCircle(radius);
+      }
+      randomSphere(r = 1){
+        const theta = Math.acos(Math.min(1, Math.max(-1, this.random(-1,1))));
+        const phi = Math.PI*2*this.rdm();
+        return [
+          r*Math.sin(theta)*Math.cos(phi),
+          r*Math.sin(theta)*Math.sin(phi),
+          r*Math.cos(theta)
+        ];
+      }
+      randomBall(r = 1, centerFactor = 1){
+        // centerFactorは中心への偏り方。1より大きいと中心に寄り、1より小さいと外側に寄る。
+        const factor = centerFactor / 3;
+        const radius = r * Math.pow(this.rdm(), factor);
+        return this.randomSphere(radius);
       }
     }
 
@@ -16484,17 +16510,23 @@ vec3 luminosity(in float sr, in float sg, in float sb, in float dr, in float dg,
       }
 
       // 全部Pathsでやればすべてに対応できる。それでいいだろ。
+      // 半角スペースの場合cmdが[]になるんで、省いてください...できる？できるよね。やれ。
       const textContoursLines = [];
       for(let i=0; i<texts.length; i++){
         const paths = font.getPaths(texts[i], 0, 0, textScale);
         const textContoursLetters = [];
         for(let k=0; k<paths.length; k++){
           const cmd = paths[k].commands;
+
+          // 半角スペースなどの場合、cmdが[]になるんで、省く。
+          // 以前は思考停止でZを付与していたが、それが無くなったせいでこれをしないとバグるようになった
+          // しかしおかしいのは[]に対して処理を実行する方なので、これでいいと思う。
+          if(cmd.length === 0){ continue; }
+
           const cmdText = parseCmdToText(cmd);
-          // スペースの場合...parseDataをいじってもいいだろうが、
-          // 多分無視するのが一番いい
-          // getPathsはスペースも含めて位置を調整してくれるのでそこは問題ない
+          // 思考停止Z付与ってこれか。まあ、...残しておくか。おそらくいつか消すけど。
           if(cmdText==="Z") continue;
+
           const letterContours = parseSVG(cmdText, {
             bezierDetail2:bezierDetail2, bezierDetail3:bezierDetail3,
             lineSegmentLength:lineSegmentLengthRatio*textScale
@@ -19914,13 +19946,13 @@ void main(){
             // 2darray,3dについては配列の長さを3にする
             type:'enum',
             keys:['name', 'index', 'src', 'size', 'premul', 'alignment'],
-            values:['tex0', '0', null, [null, null, null], true, 4]
+            values:['tex0', 0, null, [null, null, null], true, 4]
           },
           update:{
             // レイヤー系のみ
             type:'enum',
             keys:['name', 'index', 'src', 'layer', 'premul', 'alignment'],
-            values:['tex0', '0', null, 0, true, 4]
+            values:['tex0', 0, null, 0, true, 4]
           }
         },
         samplers:{
@@ -22354,6 +22386,10 @@ void main(){
         }
         return this;
       }
+      clearRect(){
+        this.ctx.clearRect(...arguments);
+        return this;
+      }
       fillRect(){
         this.ctx.fillRect(...arguments);
         return this;
@@ -22614,7 +22650,8 @@ void main(){
           return new this(x.getContext('2d', options));
         }
         // 生のコンテキストを併用するならこっち
-        if(x instanceof CanvasRenderingContext2D){
+        // あ、オフスクリーン...忘れてた。ごめんね。
+        if(x instanceof CanvasRenderingContext2D || x instanceof OffscreenCanvasRenderingContext2D){
           return new this(x);
         }
         return null;
